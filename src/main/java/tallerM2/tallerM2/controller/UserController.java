@@ -144,7 +144,7 @@ public class UserController {
                 @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
             }
     )
-    @PreAuthorize("hasRole('USER') or hasRole('MODERATOR') or hasRole('ADMIN')")
+    @PreAuthorize("#id == authentication.principal.id or hasRole('ADMIN') or hasRole('MODERATOR')")
     @PutMapping(path = {"/change/password/{id}/{username}"}, produces = "application/json")
     public ResponseEntity<?> changePassword(@PathVariable(value = "id") Long id, @PathVariable(value = "username") String username)
             throws ValueNotFound, BadRequest {
