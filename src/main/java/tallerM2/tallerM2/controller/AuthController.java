@@ -36,6 +36,7 @@ import tallerM2.tallerM2.exceptions.custom.BadRequest;
 import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
 import tallerM2.tallerM2.services.servicesImpl.UserService;
 import tallerM2.tallerM2.utils.Util;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -112,6 +113,7 @@ public class AuthController {
     
     }
 
+    @PreAuthorize("hasRole('ADMIN') or hasRole('MODERATOR')")
     @GetMapping("/email/{email}")
     public ResponseEntity<String> sendEmail( @PathVariable(value = "email") String email ) throws BadRequest {
         try {
@@ -119,7 +121,7 @@ public class AuthController {
                    senderService.sendSimpleEmail(email,
                 "Taller, cambio de contraseña",
                 "Su nueva contraseña es " + claveAleatoria );
-        return ResponseEntity.ok(claveAleatoria);    
+        return ResponseEntity.ok("Clave enviada al correo");    
         } catch (Exception ex) {
             throw new BadRequest("Bad request: " + ex.getMessage());
         }

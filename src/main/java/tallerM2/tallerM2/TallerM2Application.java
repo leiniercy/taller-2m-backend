@@ -1,34 +1,20 @@
 package tallerM2.tallerM2;
 
-import java.sql.SQLException;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Optional;
-import java.util.Set;
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
+import javax.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
-import tallerM2.tallerM2.model.ERole;
-import tallerM2.tallerM2.model.Role;
-import tallerM2.tallerM2.model.User;
 import tallerM2.tallerM2.repository.RoleRepository;
 import tallerM2.tallerM2.repository.UserRepository;
 
 @SpringBootApplication
 public class TallerM2Application {
 
-    public static void main(String[] args) {
-        SpringApplication.run(TallerM2Application.class, args);
-    }
+    private static final Logger logger = LoggerFactory.getLogger(TallerM2Application.class);
 
     @Autowired
     private UserRepository userRepository;
@@ -37,40 +23,55 @@ public class TallerM2Application {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    @Value("${taller2M.app.secret.user}")
-    private String user;
-    @Value("${taller2M.app.secret.password}")
-    private String password;
-    @Value("${taller2M.app.secret.email}")
-    private String email;
+    @Value("${taller2M.app.jwtSecret:}")
+    private String jwtSecret;
 
-    @EventListener(ApplicationReadyEvent.class)
-    public void fillDB() throws ValueNotFound, SQLException {
-        Logger logger = LoggerFactory.getLogger(getClass());
-        if (userRepository.count() != 0L) {
-            logger.info("Using existing database");
-            return;
-        }
-        logger.info("Generating demo data");
-        logger.info("... generando Usuarios...");
-        createAdmin(user, email, "Taller 2M", password);
+    @Value("${taller2M.app.secret.user:}")
+    private String secretUser;
+
+    @Value("${taller2M.app.secret.password:}")
+    private String secretPassword;
+
+    @Value("${spring.datasource.username:}")
+    private String dbUsername;
+
+    @Value("${spring.datasource.password:}")
+    private String dbPassword;
+
+    @Value("${minio.accessKey:}")
+    private String minioAccessKey;
+
+    @Value("${minio.secretKey:}")
+    private String minioSecretKey;
+
+    public static void main(String[] args) {
+        SpringApplication.run(TallerM2Application.class, args);
     }
-   
 
-    private User createAdmin(String username, String email, String taller, String password) throws ValueNotFound {
-        User user = new User();
-        user.setUsername(username);
-        user.setEmail(email);
-        user.setTaller(taller);
-        user.setPassword(passwordEncoder.encode(password));
-        Set<Role> roles = new HashSet<>();
-        Optional<Role> userRole = roleRepository.findByName(ERole.ROLE_ADMIN);
-        if (userRole.isEmpty()) {
-            throw new ValueNotFound("role not found");
+    @PostConstruct
+    public void validarVariablesRequeridas() {
+        String[] faltantes = new String[] {
+            jwtSecret.isBlank() ? "taller2M.app.jwtSecret" : null,
+            secretUser.isBlank() ? "taller2M.app.secret.user" : null,
+            secretPassword.isBlank() ? "taller2M.app.secret.password" : null,
+            dbUsername.isBlank() ? "spring.datasource.username" : null,
+            dbPassword.isBlank() ? "spring.datasource.password" : null,
+            minioAccessKey.isBlank() ? "minio.accessKey" : null,
+            minioSecretKey.isBlank() ? "minio.secretKey" : null
+        };
+        StringBuilder mensaje = new StringBuilder("Faltan variables de entorno requeridas: ");
+        boolean algunaFalta = false;
+        for (String nombre : faltantes) {
+            if (nombre != null) {
+                if (algunaFalta) {
+                    mensaje.append(", ");
+                }
+                mensaje.append(nombre);
+                algunaFalta = true;
+            }
         }
-        roles.add(userRole.get());
-        user.setRoles(roles);
-        userRepository.saveAndFlush(user);
-        return user;
+        if (algunaFalta) {
+            throw new IllegalStateException(mensaje.toString());
+        }
     }
 }

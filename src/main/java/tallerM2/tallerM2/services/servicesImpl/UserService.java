@@ -174,17 +174,13 @@ public class UserService implements IUserService {
         return repository.saveAndFlush(user);
     }
 
-    public User changePassword(Long id, String password) throws ValueNotFound, BadRequest{
+    public User changePassword(Long id, String nuevaPassword) throws ValueNotFound, BadRequest{
         Optional<User> op = repository.findById(id);
         if (op.isEmpty()) {
             throw new ValueNotFound("User not found");
         }
         User user = op.get();
-        user.setUsername(op.get().getUsername());
-        user.setEmail(op.get().getEmail());
-        user.setTaller(op.get().getTaller());
-        user.setPassword(Util.encrypteMe(password));
-        user.setRoles(op.get().getRoles());
+        user.setPassword(Util.encrypteMe(nuevaPassword));
         return repository.saveAndFlush(user);
     }
 
