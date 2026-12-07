@@ -136,20 +136,22 @@ public class UserController {
         }
     }
 
-    @Operation(summary = "Update user", description = "Update user info", tags = "user")
+    @Operation(summary = "Cambiar contraseña", description = "Cambia la contraseña de un usuario. Un USER solo puede cambiar la suya propia; ADMIN/MODERATOR pueden cambiar la de cualquier cuenta.", tags = "user")
     @ApiResponses(
             value = {
-                @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = User.class))),
-                @ApiResponse(responseCode = "404", description = "User not found", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-                @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+                @ApiResponse(responseCode = "200", description = "Contraseña cambiada", content = @Content(schema = @Schema(implementation = User.class))),
+                @ApiResponse(responseCode = "403", description = "No autorizado: el id del path no coincide con el usuario autenticado", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
+                @ApiResponse(responseCode = "404", description = "Usuario no encontrado", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
+                @ApiResponse(responseCode = "400", description = "Petición errónea", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
             }
     )
     @PreAuthorize("#id == authentication.principal.id or hasRole('ADMIN') or hasRole('MODERATOR')")
-    @PutMapping(path = {"/change/password/{id}/{username}"}, produces = "application/json")
-    public ResponseEntity<?> changePassword(@PathVariable(value = "id") Long id, @PathVariable(value = "username") String username)
+    @PutMapping(path = {"/change/password/{id}"}, produces = "application/json")
+    public ResponseEntity<?> changePassword(@PathVariable(value = "id") Long id,
+                                            @RequestBody String nuevaPassword)
             throws ValueNotFound, BadRequest {
         try {
-            return ResponseEntity.ok(service.changePassword(id, username));
+            return ResponseEntity.ok(service.changePassword(id, nuevaPassword));
         } catch (ValueNotFound vn) {
             throw new ValueNotFound(vn.getMessage());
         } catch (BadRequest br) {

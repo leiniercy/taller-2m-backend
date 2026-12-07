@@ -208,9 +208,8 @@ public class ProductController {
 
     @Operation(summary = "Get image by name",description = "Get image by name from the server",tags = "product")
     @GetMapping(path = "/image/{name}")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('MODERATOR')")
     public ResponseEntity<?> obtenerImagen(@PathVariable(value = "name") String name) throws IOException {
-        if (name == null || name.isBlank() || name.contains("..") || name.contains("/") || name.contains("\\")) {
+        if (name == null || !name.matches("[a-zA-Z0-9][a-zA-Z0-9._-]{0,254}")) {
             return ResponseEntity.badRequest().body("Nombre de archivo no válido");
         }
         return ResponseEntity.status(HttpStatus.OK)
