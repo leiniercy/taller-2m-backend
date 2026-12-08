@@ -459,7 +459,7 @@ public class SellController {
             @ApiResponse(responseCode = "404", description = "Sell not found", content = @Content(schema = @Schema(implementation = ErrorObject.class))
             )}
     )
-    @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping(value = "/deleteAll", produces = "application/json")
     public ResponseEntity<?> deleteAll(@RequestBody List<Sell> sales) throws ValueNotFound, BadRequest {
         try {
