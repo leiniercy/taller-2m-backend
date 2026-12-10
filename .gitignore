@@ -33,3 +33,9 @@ build/
 .vscode/
 
 graphify-out/
+
+### Secrets & env vars
+.env
+.env.defaults
+**/.env
+.envrc
