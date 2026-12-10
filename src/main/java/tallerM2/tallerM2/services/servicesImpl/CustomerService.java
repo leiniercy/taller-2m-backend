@@ -1,159 +1,113 @@
 package tallerM2.tallerM2.services.servicesImpl;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tallerM2.tallerM2.dto.customer.CustomerCreateRequest;
+import tallerM2.tallerM2.dto.customer.CustomerResponse;
+import tallerM2.tallerM2.dto.customer.CustomerUpdateRequest;
 import tallerM2.tallerM2.exceptions.custom.BadRequest;
 import tallerM2.tallerM2.exceptions.custom.Conflict;
 import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
+import tallerM2.tallerM2.mapper.CustomerMapper;
 import tallerM2.tallerM2.model.Customer;
 import tallerM2.tallerM2.repository.CustomerRepository;
 import tallerM2.tallerM2.services.ICustomerService;
-import tallerM2.tallerM2.utils.Util;
 
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
-import java.util.List;
-import java.util.Optional;
-
+/**
+ * Servicio de negocio para Customer.
+ */
 @Service
 public class CustomerService implements ICustomerService {
 
     @Autowired
-    CustomerRepository customerRepository;
-    @PersistenceContext
-    public EntityManager em;
+    private CustomerRepository customerRepository;
 
-    /**
-     * METODO PARA VERIFICAR SI EL OBJETO EXISTE, PREGUNTANDO POR EL ID
-     *
-     * @param id no debe ser vacio {@literal null}.
-     * @return Customer
-     */
+    @Autowired
+    private CustomerMapper customerMapper;
+
     @Override
-    public Customer findById(Long id) throws ValueNotFound, BadRequest {
-        Optional<Customer> op = customerRepository.findById(id);
-        if (op.isEmpty()) {
-            throw new ValueNotFound("Customer not found");
+    public CustomerResponse findById(Long id) throws ValueNotFound, BadRequest {
+        Customer customer = customerRepository.findById(id)
+                .orElseThrow(() -> new ValueNotFound("Customer not found with id: " + id));
+        return customerMapper.toResponse(customer);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<CustomerResponse> findAll(Pageable pageable) {
+        Page<Customer> customers = customerRepository.findAllOrderByIdAsc(pageable);
+        return customers.map(customerMapper::toResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CustomerResponse> findAllByOrderByIdAsc() {
+        return customerRepository.findAllByOrderByIdAsc().stream()
+                .map(customerMapper::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public CustomerResponse save(CustomerCreateRequest request) throws Conflict, BadRequest {
+        // Verificar si el cliente ya existe por número de móvil
+        if (customerRepository.findByCustomerMovile(request.getCustomerMovile()).isPresent()) {
+            throw new Conflict("Customer with this mobile number already exists");
         }
-        return op.get();
+
+        Customer customer = customerMapper.toEntity(request);
+        Customer savedCustomer = customerRepository.save(customer);
+        return customerMapper.toResponse(savedCustomer);
     }
 
-    /**
-     * METODO QUE DEVUELVE UNA LISTA CON TODOS LOS OBJETOS DE UN MISMO TIPO
-     * ESPECIFICADO PREVIAMENTE
-     *
-     * @return List<Customer>
-     */
     @Override
-    public List<Customer> findAll() {
-        return customerRepository.findAll();
+    @Transactional
+    public CustomerResponse update(Long id, CustomerUpdateRequest request)
+            throws ValueNotFound, BadRequest {
+        Customer existingCustomer = customerRepository.findById(id)
+                .orElseThrow(() -> new ValueNotFound("Customer not found with id: " + id));
+
+        customerMapper.updateEntityFromRequest(request, existingCustomer);
+        Customer updatedCustomer = customerRepository.save(existingCustomer);
+        return customerMapper.toResponse(updatedCustomer);
     }
 
-    /**
-     * METODO QUE DEVUELVE UNA LISTA ORDENADA ASCENDENTEMENTE CON TODOS LOS
-     * OBJETOS DE UN MISMO TIPO ESPECIFICADO PREVIAMENTE
-     *
-     * @return List<Customer>
-     */
     @Override
-    public List<Customer> findAllOrderByIdAsc() {
-        return em.createQuery("SELECT c FROM Customer c ORDER BY c.id")
-                .getResultList();
-    }
-
-    /**
-     * PRIMERO SE VERIFICA QUE EL OBJETO NO EXISTA, Y LUEGO SE GURADA LA
-     * INFORMACION
-     *
-     * @param customer informacion del cliente
-     * @return Customer
-     */
-    @Override
-    public Customer save(Customer customer) throws Conflict, BadRequest {
-        List<Customer> customers = em.createQuery("SELECT c FROM Customer c " +
-                        "WHERE c.customerName LIKE :name " +
-                        "AND  c.customerMovile LIKE :movile")
-                .setParameter("name", customer.getCustomerName())
-                .setParameter("movile", customer.getCustomerMovile())
-                .setMaxResults(1)
-                .getResultList();
-        if (!customers.isEmpty()) {
-            throw new Conflict("This customer is aviable");
-        }
-        return customerRepository.save(Util.convertToDto(customer, Customer.class));
-    }
-
-    /**
-     * PRIMERO SE VERIFICA QUE EL OBJETO EXISTA, SE MAPEA SU NUEVA INFORMACION,
-     * Y LUEGO SE GURADA LA INFORMACION
-     *
-     * @param from informacion del cliente a modificar
-     * @param id   identificador del cliente a modificar
-     * @return Product
-     */
-    @Override
-    public Customer update(Customer from) throws ValueNotFound, BadRequest {
-        Optional<Customer> op = customerRepository.findById(from.getId());
-        if (!op.isPresent()) {
-            throw new ValueNotFound("Customer not found");
-        }
-        Customer to = op.get();
-        to.setId(from.getId());
-        to.setCustomerName(from.getCustomerName());
-        to.setCustomerMovile(from.getCustomerMovile());
-        return customerRepository.save(Util.convertToDto(to, Customer.class));
-    }
-
-    /**
-     * METODO PARA ELIMINAR UN OBJETO POR SU IDENTIFICADOR
-     *
-     * @param customer  cliente que se quiere eliminar
-     * @return Customer
-     */
-    @Override
-    public Customer delete(Customer customer) throws ValueNotFound, BadRequest {
-        Optional<Customer> op = customerRepository.findById(customer.getId());
-        if (op.isEmpty()) {
-            throw new ValueNotFound("Customer not found");
-        }
-        customerRepository.delete(customer);
-        return op.get();
-    }
-
-    /**
-     * METODO PARA ELIMINAR UN OBJETO.
-     *
-     * @param id identificador del objeto a eliminar
-     * @return Customer
-     */
-    @Override
-    public Customer deleteById(Long id) throws ValueNotFound, BadRequest {
-        Optional<Customer> op = customerRepository.findById(id);
-        if (op.isEmpty()) {
-            throw new ValueNotFound("Customer not found");
-        }
+    @Transactional
+    public CustomerResponse deleteById(Long id) throws ValueNotFound, BadRequest {
+        Customer customer = customerRepository.findById(id)
+                .orElseThrow(() -> new ValueNotFound("Customer not found with id: " + id));
         customerRepository.deleteById(id);
-        return op.get();
-    }
-    /**
-     * METODO PARA ELIMINAR UN CONJUNTO DE OBJETOS.
-     *
-     * @param customers listado de objetos que se quieren eliminar
-     * @return List<Customer>  objetos que aun existen en la BD
-     */
-    @Override
-    public List<Customer> deleteAll(List<Customer> customers) throws ValueNotFound, BadRequest {
-        customerRepository.deleteAll(customers);
-        return findAllOrderByIdAsc();
+        return customerMapper.toResponse(customer);
     }
 
-    /**
-     * METODO QUE DEVUELVE LA CANTIDAD DE OBJETOS QUE EXISTE
-     *
-     * @return long
-     */
     @Override
-    public long count() {
-        return customerRepository.count();
+    @Transactional
+    public List<CustomerResponse> deleteAll(List<Long> ids) throws ValueNotFound, BadRequest {
+        if (ids == null || ids.isEmpty()) {
+            throw new BadRequest("Customer IDs list cannot be null or empty");
+        }
+
+        List<Customer> customers = new ArrayList<>();
+        for (Long id : ids) {
+            Customer customer = customerRepository.findById(id)
+                    .orElseThrow(() -> new ValueNotFound("Customer not found with id: " + id));
+            customers.add(customer);
+        }
+
+        customerRepository.deleteAll(customers);
+        return customers.stream()
+                .map(customerMapper::toResponse)
+                .collect(Collectors.toList());
     }
 }

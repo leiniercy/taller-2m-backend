@@ -1,305 +1,227 @@
-/*
- * To change this license header, choose License Headers in Project Properties.
- * To change this template file, choose Tools | Templates
- * and open the template in the editor.
- */
 package tallerM2.tallerM2.services.servicesImpl;
 
 import java.io.IOException;
-import java.util.*;
+import java.util.List;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import tallerM2.tallerM2.dto.product.ProductCreateRequest;
+import tallerM2.tallerM2.dto.product.ProductResponse;
+import tallerM2.tallerM2.dto.product.ProductUpdateRequest;
 import tallerM2.tallerM2.exceptions.custom.BadRequest;
 import tallerM2.tallerM2.exceptions.custom.Conflict;
 import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
-import tallerM2.tallerM2.model.*;
-
-import tallerM2.tallerM2.services.IProductService;
-import tallerM2.tallerM2.utils.Util;
+import tallerM2.tallerM2.mapper.ProductMapper;
+import tallerM2.tallerM2.model.File;
+import tallerM2.tallerM2.model.Product;
 import tallerM2.tallerM2.repository.ProductRepository;
+import tallerM2.tallerM2.services.IProductService;
+import tallerM2.tallerM2.utils.MinioAdapter;
+import tallerM2.tallerM2.utils.FileService;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 import javax.persistence.Query;
 
-import tallerM2.tallerM2.utils.MinioAdapter;
-
 /**
- * @author Admin
+ * Servicio de negocio para Product.
  */
 @Service
 public class ProductService implements IProductService {
 
     @Autowired
-    ProductRepository productRepository;
+    private ProductRepository productRepository;
+
     @Autowired
-    FileService fileService;
+    private FileService fileService;
+
     @Autowired
-    MinioAdapter minioAdapter;
-    @PersistenceContext
-    public EntityManager em;
-    
-    /**
-     * METODO PARA VERIFICAR SI EL OBJETO EXISTE, PREGUNTANDO POR EL ID
-     *
-     * @param id no debe ser vacio {@literal null}.
-     * @return Product
-     */
+    private MinioAdapter minioAdapter;
+
+    @Autowired
+    private ProductMapper productMapper;
+
     @Override
-    public Product findById(Long id) throws ValueNotFound, BadRequest {
-        Optional<Product> opt = productRepository.findById(id);
-        if (!opt.isPresent()) {
-            throw new ValueNotFound("Product not found");
-        }
-        return opt.get();
+    public ProductResponse findById(Long id) throws ValueNotFound, BadRequest {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ValueNotFound("Product not found with id: " + id));
+        return productMapper.toResponse(product);
     }
 
-    /**
-     * METODO QUE DEVUELVE UNA LISTA CON TODOS LOS OBJETOS DE UN MISMO TIPO
-     * ESPECIFICADO PREVIAMENTE
-     *
-     * @return List<Product> devuelve un listado general de todos los productos
-     */
     @Override
-    public List<Product> findAll(String taller) {
-        return em.createQuery("SELECT p FROM Product p " +
-                        "WHERE p.taller LIKE :taller " +
-                        "ORDER BY p.name")
-                .setParameter("taller", taller)
-                .getResultList();
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> findAll(String taller, Pageable pageable) {
+        Page<Product> products = productRepository.findByTaller(taller, pageable);
+        return products.map(productMapper::toResponse);
     }
 
-    /**
-     * METODO QUE DEVUELVE UNA LISTA CON TODOS LOS OBJETOS DE UN MISMO TIPO
-     * ESPECIFICADO PREVIAMENTE ORDENADOS POR NOMBRE
-     *
-     * @return List<Product> devuelve un listado de productos que no son reloj,
-     * movil, cargador
-     */
     @Override
-    public List<Product> findAllAccesorios(String taller) {
-        return em.createQuery("SELECT p FROM Product p WHERE p.id NOT IN (SELECT c.id FROM Charger c) "
-                        + "AND p.id NOT IN (SELECT m.id FROM Movile m) "
-                        + "AND p.id NOT IN (SELECT r.id FROM Reloj r) "
-                        + "AND p.taller LIKE :taller "
-                        + "ORDER BY p.name")
-                .setParameter("taller", taller)
-                .getResultList();
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> findAllAccesorios(String taller, Pageable pageable) {
+        Page<Product> products = productRepository.findAccesorios(taller, pageable);
+        return products.map(productMapper::toResponse);
     }
 
-
-    /**
-     * METODO QUE DEVUELVE UNA LISTA ORDENADA ASCENDENTEMENTE CON TODOS LOS
-     * OBJETOS DE UN MISMO TIPO ESPECIFICADO PREVIAMENTE
-     *
-     * @return List<Product>
-     */
     @Override
-    public List<Product> findAllByOrderByIdAsc() {
-        return productRepository.findAllByOrderByIdAsc();
+    @Transactional(readOnly = true)
+    public List<ProductResponse> findAllByOrderByIdAsc() {
+        return productRepository.findAllByOrderByIdAsc()
+                .stream()
+                .map(productMapper::toResponse)
+                .collect(Collectors.toList());
     }
 
-    /**
-     * METODO QUE DEVUELVE UNA LISTA ORDENADA ASCENDENTEMENTE CON TODOS LOS
-     * OBJETOS DE UN MISMO TIPO ESPECIFICADO PREVIAMENTE CUYAS CANTIDADES SON
-     * MAYORES A 0
-     *
-     * @return List<Product>
-     */
     @Override
-    public List<Product> findAllCantThanCero(String taller) {
-        return em.createQuery("SELECT p FROM Product p WHERE p.cant > 0 AND p.taller LIKE :taller ORDER BY p.id")
-                .setParameter("taller", taller)
-                .getResultList();
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> findAllCantThanCero(String taller, Pageable pageable) {
+        Page<Product> products = productRepository.findProductosConCantMayorACero(taller, pageable);
+        return products.map(productMapper::toResponse);
     }
 
-    /**
-     * PRIMERO SE VERIFICA QUE EL OBJETO NO EXISTA, Y LUEGO SE GURADA LA
-     * INFORMACION
-     *
-     * @param files listado de imagenes del producto
-     * @param name nombre del producto
-     * @param price precio del producto
-     * @param cant cant de productos
-     * @param taller nombre del taller al q pertenece
-     * @return Product
-     */
     @Override
-    public Product save(List<MultipartFile> files, String name, int price, int cant, String taller) throws Conflict, BadRequest, IOException {
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> searchByName(String name, String taller, Pageable pageable) {
+        Page<Product> products = productRepository.searchByName(name, taller, pageable);
+        return products.map(productMapper::toResponse);
+    }
 
-        List<Product> products = em.createQuery("SELECT p FROM Product p "
-                + "WHERE p.name LIKE :name "
-                + "AND  p.cant = :cant "
-                + "AND  p.price = :price "
-                + "AND  p.taller = :taller")
-                .setParameter("name", name)
-                .setParameter("cant", cant)
-                .setParameter("price", price)
-                .setParameter("taller", taller)
-                .setMaxResults(1)
-                .getResultList();
-        if (!products.isEmpty()) {
-            throw new Conflict("This product is aviable");
+    @Override
+    @Transactional(readOnly = true)
+    public Long countByTaller(String taller) {
+        return productRepository.countByTaller(taller);
+    }
+
+    @Override
+    @Transactional
+    public ProductResponse save(ProductCreateRequest request) throws Conflict, BadRequest, IOException {
+        return saveWithFiles(null, request);
+    }
+
+    @Override
+    @Transactional
+    public ProductResponse saveWithFiles(List<MultipartFile> files, ProductCreateRequest request)
+            throws Conflict, BadRequest, IOException {
+
+        // Verificar si el producto ya existe
+        List<Product> existingProducts = productRepository.stream()
+                .filter(p -> p.getName().equalsIgnoreCase(request.getName()))
+                .filter(p -> p.getPrice() == request.getPrice())
+                .filter(p -> p.getCant() == request.getCant())
+                .filter(p -> p.getTaller().equalsIgnoreCase(request.getTaller()))
+                .collect(Collectors.toList());
+
+        if (!existingProducts.isEmpty()) {
+            throw new Conflict("Product already exists");
         }
 
-        Product product = new Product();
-        product.setName(name);
-        product.setPrice(price);
-        product.setCant(cant);
-        product.setTaller(taller);
+        Product product = productMapper.toEntity(request);
+        Product savedProduct = productRepository.save(product);
 
-        Product pro = productRepository.save(product);
-        //Asignacion de sus imagenes
-        List<File> images = new LinkedList<>();
-        for (MultipartFile file : files) {
-                File f = new File();
-                String nombreImagen = UUID.randomUUID().toString() + "-" + file.getOriginalFilename();
-                minioAdapter.uploadFile(nombreImagen, file.getInputStream(),file.getSize());
-                f.setName(nombreImagen);
-                f.setUrl("http://localhost:8080/api/v1/product/image/" + f.getName());
-                f.setProduct(pro);
-                images.add(fileService.save(f));
+        // Subir archivos si los hay
+        if (files != null && !files.isEmpty()) {
+            uploadProductImages(files, savedProduct);
         }
-        pro.setFiles(images);
-        return pro;
 
+        return productMapper.toResponse(savedProduct);
     }
 
-    /**
-     * PRIMERO SE VERIFICA QUE EL OBJETO EXISTA, SE MAPEA SU NUEVA INFORMACION,
-     * Y LUEGO SE GURADA LA INFORMACION
-     *
-     * @param files listado de imagenes del producto
-     * @param name nombre del producto
-     * @param price precio del producto
-     * @param cant cant de productos
-     * @param taller nombre del taller al q pertenece
-     * @param id cant del producto a modificar
-     * @return Product
-     */
     @Override
-    public Product update(List<MultipartFile> files, String name, int price, int cant, String taller, Long id) throws ValueNotFound, BadRequest, IOException {
-        Optional<Product> op = productRepository.findById(id);
-        if (op.isEmpty()) {
-            throw new ValueNotFound("Product not found");
-        }
-        Product product = productRepository.getById(id);
-        product.setName(name);
-        product.setPrice(price);
-        product.setCant(cant);
-        product.setTaller(taller);
+    @Transactional
+    public ProductResponse update(Long id, ProductUpdateRequest request)
+            throws ValueNotFound, BadRequest, IOException, Conflict {
+        return updateWithFiles(id, null, request);
+    }
 
-        //Listado de imagenes actual
-        List<File> previousImages = product.getFiles();
-        //Comprobando si no son las mismas imagenes
-        boolean band = true;
-        if (files.size() == product.getFiles().size()) {
-            for (int i = 0; i < files.size() && band; i++) {
-                if (!files.get(i).getOriginalFilename().equals(product.getFiles().get(i).getName())) {
-                    band = false;
-                }
-            }
-        } else {
-            band = false;
+    @Override
+    @Transactional
+    public ProductResponse updateWithFiles(Long id, List<MultipartFile> files, ProductUpdateRequest request)
+            throws ValueNotFound, BadRequest, IOException, Conflict {
+
+        Product existingProduct = productRepository.findById(id)
+                .orElseThrow(() -> new ValueNotFound("Product not found with id: " + id));
+
+        productMapper.updateEntityFromRequest(request, existingProduct);
+        Product savedProduct = productRepository.save(existingProduct);
+
+        // Subir archivos si se proporcionan
+        if (files != null && !files.isEmpty()) {
+            uploadProductImages(files, savedProduct);
         }
 
-        Product pro = productRepository.save(product);
-        if (!band) {
-            //Actualizo el movile con la nueva lista de imagenes
-            List<File> images = new LinkedList<>();
-            for (MultipartFile file : files) {
-                File f = new File();
-                String nombreImagen = UUID.randomUUID().toString() + "-" + file.getOriginalFilename();
-                minioAdapter.uploadFile(nombreImagen, file.getInputStream(),file.getSize());
-                f.setName(nombreImagen);
-                f.setUrl("http://localhost:8080/api/v1/product/image/" + f.getName());
-                f.setProduct(pro);
-                images.add(fileService.save(f));
-            }
-            pro.setFiles(images);
+        return productMapper.toResponse(savedProduct);
+    }
 
-            //Eliminando todos las imagenes anteriores vinculadas a este accesorio
-            for (File file : previousImages) {
+    @Override
+    @Transactional
+    public ProductResponse deleteById(Long id) throws ValueNotFound, BadRequest {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ValueNotFound("Product not found with id: " + id));
+
+        // Eliminar archivos asociados
+        if (product.getFiles() != null) {
+            for (File file : product.getFiles()) {
                 minioAdapter.deleteFile(file.getName());
                 fileService.deleteById(file.getId());
             }
-
         }
 
-        return pro;
-    }
-
-    /**
-     * METODO PARA ELIMINAR UN OBJETO POR SU IDENTIFICADOR
-     *
-     * @param a que se quiere eliminar
-     * @return Producto
-     */
-    @Override
-    public Product delete(Product a) throws ValueNotFound, BadRequest {
-        Optional<Product> op = productRepository.findById(a.getId());
-        if (!op.isPresent()) {
-            throw new ValueNotFound("Product not found");
-        }
-
-        Product product = productRepository.getById(a.getId());
-        for (File file : product.getFiles()) {
-            minioAdapter.deleteFile(file.getName());
-        }
-        productRepository.delete(a);
-        return product;
-    }
-
-    /**
-     * METODO PARA ELIMINAR UN ACCESORIO.
-     *
-     * @param id
-     * @return Product
-     */
-    @Override
-    public Product deleteById(Long id) throws ValueNotFound, BadRequest {
-        Optional<Product> op = productRepository.findById(id);
-        if (!op.isPresent()) {
-            throw new ValueNotFound("Product not found");
-        }
-
-        Product product = productRepository.getById(id);
-        for (File file : product.getFiles()) {
-            minioAdapter.deleteFile(file.getName());
-        }
-        productRepository.deleteById(id);
-        return product;
+        productRepository.delete(product);
+        return productMapper.toResponse(product);
     }
 
     @Override
-    public List<Product> deleteAll(List<Product> products) throws ValueNotFound, BadRequest {
+    @Transactional
+    public List<ProductResponse> deleteAll(List<Long> ids) throws ValueNotFound, BadRequest {
+        if (ids == null || ids.isEmpty()) {
+            throw new BadRequest("Product IDs list cannot be null or empty");
+        }
+
+        List<Product> products = ids.stream()
+                .map(id -> productRepository.findById(id)
+                        .orElseThrow(() -> new ValueNotFound("Product not found with id: " + id)))
+                .collect(Collectors.toList());
+
         for (Product product : products) {
-            for (File file : product.getFiles()) {
-                minioAdapter.deleteFile(file.getName());
+            if (product.getFiles() != null) {
+                for (File file : product.getFiles()) {
+                    minioAdapter.deleteFile(file.getName());
+                    fileService.deleteById(file.getId());
+                }
             }
         }
+
         productRepository.deleteAll(products);
-        return findAllByOrderByIdAsc();
+
+        return products.stream()
+                .map(productMapper::toResponse)
+                .collect(Collectors.toList());
     }
 
     /**
-     * METODO QUE DEVUELVE LA CANTIDAD DE OBJETOS QUE EXISTE
-     *
-     * @return long
+     * Sube las imágenes del producto a MinIO y actualiza la relación
      */
-    @Override
-    public long count(String taller) {
-        Query query = em.createQuery("select coalesce(sum(p.cant),0) from Product p "
-                        + "WHERE p.taller = :taller "
-                        +"AND p.id NOT IN (SELECT c.id FROM Charger c) "
-                        +"AND p.id NOT IN (SELECT m.id FROM Movile m) "
-                        +"AND p.id NOT IN (SELECT r.id FROM Reloj r)")
-                .setParameter("taller", taller);
-        Long result = (Long) query.getSingleResult();
-        return result != null ? result : 0;
+    private void uploadProductImages(List<MultipartFile> files, Product product) throws IOException {
+        List<File> images = new java.util.ArrayList<>();
+
+        for (MultipartFile file : files) {
+            String imageName = java.util.UUID.randomUUID().toString() + "-" + file.getOriginalFilename();
+            minioAdapter.uploadFile(imageName, file.getInputStream(), file.getSize());
+
+            File image = new File();
+            image.setName(imageName);
+            image.setUrl("http://localhost:8080/api/v1/product/image/" + image.getName());
+            image.setProduct(product);
+
+            images.add(fileService.save(image));
+        }
+
+        product.setFiles(images);
+        productRepository.save(product);
     }
 }
