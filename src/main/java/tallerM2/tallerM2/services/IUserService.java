@@ -1,5 +1,10 @@
 package tallerM2.tallerM2.services;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import tallerM2.tallerM2.dto.user.UserCreateRequest;
+import tallerM2.tallerM2.dto.user.UserResponse;
+import tallerM2.tallerM2.dto.user.UserUpdateRequest;
 import tallerM2.tallerM2.exceptions.custom.BadRequest;
 import tallerM2.tallerM2.exceptions.custom.Conflict;
 import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
@@ -7,31 +12,28 @@ import tallerM2.tallerM2.model.User;
 
 import java.util.List;
 
-import tallerM2.tallerM2.utils.dto.UserEditRequest;
-import tallerM2.tallerM2.utils.dto.UserSaveRequest;
-
+/**
+ * Interface del servicio para User.
+ */
 public interface IUserService {
 
-    public User findById(Long id) throws ValueNotFound, BadRequest;
-    
-    public User findByUsername(String username) throws ValueNotFound, BadRequest;
-    
-    public User findByEmail(String email) throws ValueNotFound, BadRequest;
+    UserResponse findById(Long id) throws ValueNotFound, BadRequest;
 
-    public List<User> findAll();
-    
-    public List<User> findAllOrderByIdAsc();
-   
-    public User save(UserSaveRequest userRequest) throws Conflict, ValueNotFound, BadRequest;
+    Page<UserResponse> findAll(Pageable pageable);
 
-    public User update(UserEditRequest from, Long id) throws ValueNotFound, BadRequest;
+    List<UserResponse> findAllByOrderByIdAsc();
 
-    public User delete(User user) throws ValueNotFound, BadRequest;
+    UserResponse findByUsername(String username) throws ValueNotFound, BadRequest;
 
-    public User deleteById(Long id) throws ValueNotFound, BadRequest;
+    UserResponse findByEmail(String email) throws ValueNotFound, BadRequest;
 
-    public List<User> deleteAll(List<User> users)throws ValueNotFound, BadRequest;
+    UserResponse save(UserCreateRequest request) throws Conflict, BadRequest;
 
-    public long count();
+    UserResponse update(Long id, UserUpdateRequest request) throws ValueNotFound, BadRequest;
 
+    UserResponse deleteById(Long id) throws ValueNotFound, BadRequest;
+
+    List<UserResponse> deleteAll(List<Long> ids) throws ValueNotFound, BadRequest;
+
+    long count();
 }

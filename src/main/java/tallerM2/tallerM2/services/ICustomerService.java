@@ -1,31 +1,32 @@
 package tallerM2.tallerM2.services;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import tallerM2.tallerM2.dto.customer.CustomerCreateRequest;
+import tallerM2.tallerM2.dto.customer.CustomerResponse;
+import tallerM2.tallerM2.dto.customer.CustomerUpdateRequest;
 import tallerM2.tallerM2.exceptions.custom.BadRequest;
 import tallerM2.tallerM2.exceptions.custom.Conflict;
 import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
-import tallerM2.tallerM2.model.Customer;
 
 import java.util.List;
 
+/**
+ * Interface del servicio para Customer.
+ */
 public interface ICustomerService {
 
-    public Customer findById(Long id) throws ValueNotFound, BadRequest;
+    CustomerResponse findById(Long id) throws ValueNotFound, BadRequest;
 
-    public List<Customer> findAll();
+    Page<CustomerResponse> findAll(Pageable pageable);
 
-    public List<Customer> findAllOrderByIdAsc();
+    List<CustomerResponse> findAllByOrderByIdAsc();
 
-    public Customer save(Customer customer) throws Conflict, BadRequest;
+    CustomerResponse save(CustomerCreateRequest request) throws Conflict, BadRequest;
 
-    public Customer update(Customer customer) throws ValueNotFound, BadRequest;
+    CustomerResponse update(Long id, CustomerUpdateRequest request) throws ValueNotFound, BadRequest;
 
-    public Customer delete(Customer customer) throws ValueNotFound, BadRequest;
+    CustomerResponse deleteById(Long id) throws ValueNotFound, BadRequest;
 
-    public Customer deleteById(Long id) throws ValueNotFound, BadRequest;
-
-    public List<Customer> deleteAll(List<Customer> customers)throws ValueNotFound, BadRequest;
-
-    public long count();
-
-
+    List<CustomerResponse> deleteAll(List<Long> ids) throws ValueNotFound, BadRequest;
 }
