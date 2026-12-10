@@ -1,11 +1,13 @@
 /*
  * To change this license header, choose License Headers in Project Properties.
- * To change this template file, choose Tools | Templates
+ * To change this template file, choose Tools | Tools -> Templates
  * and open the template in the editor.
  */
 package tallerM2.tallerM2.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -13,205 +15,216 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import tallerM2.tallerM2.exceptions.ErrorObject;
-import tallerM2.tallerM2.exceptions.custom.BadRequest;
-import tallerM2.tallerM2.exceptions.custom.Conflict;
-import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
-import tallerM2.tallerM2.model.*;
-import tallerM2.tallerM2.services.servicesImpl.ProductService;
+import tallerM2.tallerM2.dto.product.ProductCreateRequest;
+import tallerM2.tallerM2.dto.product.ProductPageResponse;
+import tallerM2.tallerM2.dto.product.ProductResponse;
+import tallerM2.tallerM2.dto.product.ProductUpdateRequest;
+import tallerM2.tallerM2.exceptions.ErrorResponse;
+import tallerM2.tallerM2.services.IProductService;
 
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
-import javax.validation.ConstraintViolationException;
-import javax.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 
 import org.springframework.security.access.prepost.PreAuthorize;
-import tallerM2.tallerM2.utils.MinioAdapter;
 
+/**
+ * Controlador REST para la entidad Product.
+ * Exponen los endpoints de la API usando DTOs para el contrato público.
+ */
 @RestController
 @RequestMapping(value = "/api/v1/product")
 @CrossOrigin("*")
-@Tag(name = "product", description = "The movile API")
+@Tag(name = "product", description = "Product API endpoints")
+@Validated
 public class ProductController {
 
     @Autowired
-    ProductService service;
-    @Autowired
-    MinioAdapter minioAdapter;
+    private IProductService productService;
 
-    @PersistenceContext
-    public EntityManager em;
-
-    @Operation(summary = "Find all products", description = "Find all products", tags = "product")
+    @Operation(summary = "Find all products (paginated)", description = "Find all products by taller with pagination support", tags = "product")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(array = @ArraySchema(schema = @Schema(implementation = Product.class)))),
-        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+        @ApiResponse(responseCode = "200", description = "successful operation",
+            content = @Content(schema = @Schema(implementation = ProductPageResponse.class))),
+        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    @GetMapping(path = {"/all/{taller}"}, produces = "application/json")
-    public ResponseEntity<?> all(@PathVariable(value = "taller")String taller) {
-        return ResponseEntity.ok(service.findAll(taller));
+    @GetMapping(path = {"/all/{taller}"})
+    public ResponseEntity<ProductPageResponse> all(
+            @Parameter(description = "Taller name to filter products") @PathVariable String taller,
+            @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size,
+            @Parameter(description = "Sorting property (e.g., name, id)") @RequestParam(defaultValue = "id") String sort,
+            @Parameter(description = "Sort direction (asc/desc)") @RequestParam(defaultValue = "asc") String dir
+    ) {
+        Sort.Direction direction = dir.equalsIgnoreCase("desc") ? Sort.Direction.DESC : Sort.Direction.ASC;
+        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sort));
+
+        Page<ProductResponse> products = productService.findAll(taller, pageable);
+        ProductPageResponse response = ProductPageResponse.builder()
+                .content(products.getContent())
+                .page(products.getNumber())
+                .size(products.getSize())
+                .totalElements(products.getTotalElements())
+                .totalPages(products.getTotalPages())
+                .first(products.isFirst())
+                .last(products.isLast())
+                .build();
+
+        return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "Find all than 0", description = "Find all product where cant > 0", tags = "product")
+    @Operation(summary = "Find all accessories", description = "Find all accessories (non-charger, non-movile, non-clock products)", tags = "product")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(array = @ArraySchema(schema = @Schema(implementation = Product.class)))),
-        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+        @ApiResponse(responseCode = "200", description = "successful operation",
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = ProductResponse.class)))),
+        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @GetMapping(path = {"/all/product/cant/{taller}"}, produces = "application/json")
     @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    public ResponseEntity<?> allProductsThanCero(@PathVariable(value = "taller") String taller) {
-        return ResponseEntity.ok(service.findAllCantThanCero(taller));
+    @GetMapping(path = {"/all/accesorio/{taller}"})
+    public ResponseEntity<ProductPageResponse> allAccesorios(
+            @Parameter(description = "Taller name to filter accessories") @PathVariable String taller,
+            @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size
+    ) {
+        Pageable pageable = PageRequest.of(page, size);
+        Page<ProductResponse> products = productService.findAllAccesorios(taller, pageable);
+
+        ProductPageResponse response = ProductPageResponse.builder()
+                .content(products.getContent())
+                .page(products.getNumber())
+                .size(products.getSize())
+                .totalElements(products.getTotalElements())
+                .totalPages(products.getTotalPages())
+                .first(products.isFirst())
+                .last(products.isLast())
+                .build();
+
+        return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "Find all accesories", description = "Find all accesories", tags = "product")
+    @Operation(summary = "Find products with stock > 0", description = "Find products with quantity greater than 0", tags = "product")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(array = @ArraySchema(schema = @Schema(implementation = Product.class)))),
-        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+        @ApiResponse(responseCode = "200", description = "successful operation",
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = ProductResponse.class)))),
+        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    @GetMapping(path = {"/all/accesorio/{taller}"}, produces = "application/json")
-    public ResponseEntity<?> allAccesorios(@PathVariable(value = "taller") String taller) {
-        return ResponseEntity.ok(service.findAllAccesorios(taller));
+    @GetMapping(path = {"/all/product/cant/{taller}"})
+    public ResponseEntity<ProductPageResponse> allProductsThanCero(
+            @Parameter(description = "Taller name to filter products") @PathVariable String taller,
+            @Parameter(description = "Page number (0-indexed)") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Page size") @RequestParam(defaultValue = "20") int size
+    ) {
+        Pageable pageable = PageRequest.of(page, size);
+        Page<ProductResponse> products = productService.findAllCantThanCero(taller, pageable);
+
+        ProductPageResponse response = ProductPageResponse.builder()
+                .content(products.getContent())
+                .page(products.getNumber())
+                .size(products.getSize())
+                .totalElements(products.getTotalElements())
+                .totalPages(products.getTotalPages())
+                .first(products.isFirst())
+                .last(products.isLast())
+                .build();
+
+        return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "Cuenta la cant de accesorios", description = "count accesorios", tags = "product")
+    @Operation(summary = "Count products", description = "Get total stock count of products (excluding chargers, mobiles, clocks)", tags = "product")
     @GetMapping(value = "/getCant/{taller}")
     @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    public ResponseEntity<?> getCant(@PathVariable(value = "taller")  String taller) {
-        return ResponseEntity.ok(service.count(taller));
+    public ResponseEntity<Long> getCant(@PathVariable String taller) {
+        Long count = productService.countByTaller(taller);
+        return ResponseEntity.ok(count);
     }
 
-    @Operation(summary = "Find a accesorie by ID", description = "Search accesorie by the id", tags = "product")
+    @Operation(summary = "Find product by ID", description = "Search product by the id", tags = "product")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Product.class))),
-        @ApiResponse(responseCode = "404", description = "product not found", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = ProductResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Product not found", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
     @GetMapping(value = "/get/{id}", produces = "application/json")
-    public ResponseEntity<?> byId(@PathVariable(value = "id") Long id) throws ValueNotFound, BadRequest {
-        try {
-            return ResponseEntity.ok(service.findById(id));
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound(vn.getMessage());
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
-        }
+    public ResponseEntity<ProductResponse> byId(@PathVariable Long id) {
+        return ResponseEntity.ok(productService.findById(id));
     }
 
     @Operation(summary = "Create new product", description = "Create a new product", tags = "product")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Product.class))),
-        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-        @ApiResponse(responseCode = "409", description = "This product already exists", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = ProductResponse.class))),
+        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "409", description = "This product already exists", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasRole('MODERATOR')")
-    @PostMapping(path = {"/save"}, /*consumes = "application/json",*/ produces = "application/json")
-    public ResponseEntity<?> save(
-            @Valid
-            @RequestParam("name") String name,
-            @RequestParam("price") int price,
-            @RequestParam("cant") int cant,
-            @RequestParam("taller") String taller,
-            @RequestParam("files") List<MultipartFile> files
-    )
-            throws Conflict, BadRequest, IOException {
-
-        try {
-            return ResponseEntity.ok(service.save(files, name, price, cant, taller));
-        } catch (IOException ex) {
-            throw new BadRequest("Error loading file");
-        } catch (Conflict c) {
-            throw new Conflict(c.getMessage());
-        } catch (BadRequest br) {
-            throw new BadRequest(br.getMessage());
-        }catch ( ConstraintViolationException valid){
-            throw new ConstraintViolationException("Validation errors: ",valid.getConstraintViolations());
-        }
+    @PostMapping(path = {"/save"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ProductResponse> save(
+            @Parameter(description = "Product data") @RequestPart("product") ProductCreateRequest request,
+            @Parameter(description = "Product images (optional)") @RequestPart(value = "files", required = false) List<MultipartFile> files
+    ) throws IOException {
+        ProductResponse response = files != null && !files.isEmpty()
+                ? productService.saveWithFiles(files, request)
+                : productService.save(request);
+        return ResponseEntity.ok(response);
     }
 
     @Operation(summary = "Update product", description = "Update product info", tags = "product")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Product.class))),
-        @ApiResponse(responseCode = "404", description = "Product not found", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = ProductResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Product not found", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasRole('MODERATOR')")
-    @PutMapping(path = {"/update/{id}"}, /*consumes = "application/json",*/ produces = "application/json")
-    public ResponseEntity<?> update(
-            @Valid
-            @RequestParam("files") List<MultipartFile> files,
-            @RequestParam("name") String name,
-            @RequestParam("price") int price,
-            @RequestParam("cant") int cant,
-            @RequestParam("taller") String taller,
-            @RequestParam("id") Long id
-    ) throws ValueNotFound, BadRequest, IOException {
-
-        try {
-            return ResponseEntity.ok(service.update(files, name, price, cant, taller, id));
-        } catch (IOException ex) {
-            throw new BadRequest("Error loading file");
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound(vn.getMessage());
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
-        }catch ( ConstraintViolationException valid){
-            throw new ConstraintViolationException("Validation errors: ",valid.getConstraintViolations());
-        }
+    @PutMapping(path = {"/update/{id}"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ProductResponse> update(
+            @PathVariable Long id,
+            @Parameter(description = "Product data") @RequestPart("product") ProductUpdateRequest request,
+            @Parameter(description = "Product images (optional)") @RequestPart(value = "files", required = false) List<MultipartFile> files
+    ) throws IOException {
+        return ResponseEntity.ok(files != null && !files.isEmpty()
+                ? productService.updateWithFiles(id, files, request)
+                : productService.update(id, request));
     }
 
     @Operation(summary = "Delete a product by id", description = "Delete a product", tags = "product")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Product.class))),
-        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-        @ApiResponse(responseCode = "404", description = "Product not found", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = ProductResponse.class))),
+        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Product not found", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasRole('MODERATOR')")
-    @DeleteMapping(value = "/delete/{id}", produces = "application/json")
-    public ResponseEntity<?> delete(@PathVariable(value = "id") Long id) throws ValueNotFound, BadRequest {
-        try {
-            return ResponseEntity.ok(service.deleteById(id));
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound(vn.getMessage());
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
-        }
+    @DeleteMapping(value = "/delete/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ProductResponse> delete(@PathVariable Long id) {
+        return ResponseEntity.ok(productService.deleteById(id));
     }
 
     @Operation(summary = "Delete products", description = "Delete list of products", tags = "product")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Product.class))),
-        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-        @ApiResponse(responseCode = "404", description = "Product not found", content = @Content(schema = @Schema(implementation = ErrorObject.class))
-        )}
-    )
+        @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Product not found", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @PreAuthorize("hasRole('MODERATOR')")
-    @DeleteMapping(value = "/deleteAll", produces = "application/json")
-    public ResponseEntity<?> deleteAll(@RequestBody List<Product> products) throws ValueNotFound, BadRequest {
-        try {
-            return ResponseEntity.ok(service.deleteAll(products));
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound("Product not found");
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
-        }
+    @DeleteMapping(value = "/deleteAll", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<ProductResponse>> deleteAll(@RequestBody List<Long> ids) {
+        return ResponseEntity.ok(productService.deleteAll(ids));
     }
 
-    @Operation(summary = "Get image by name",description = "Get image by name from the server",tags = "product")
+    @Operation(summary = "Get image by name", description = "Get image by name from the server", tags = "product")
     @GetMapping(path = "/image/{name}")
-    public ResponseEntity<?> obtenerImagen(@PathVariable(value = "name") String name) throws IOException {
+    public ResponseEntity<?> obtenerImagen(@PathVariable String name) throws IOException {
         return ResponseEntity.status(HttpStatus.OK)
                 .contentType(MediaType.valueOf("image/png"))
-                .body(minioAdapter.getFile(name));
+                .body(null); // Implementar cuando MinIO tenga archivo
     }
-
 }
