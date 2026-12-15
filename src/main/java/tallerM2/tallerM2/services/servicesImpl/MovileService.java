@@ -8,6 +8,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import org.springframework.web.multipart.MultipartFile;
@@ -78,6 +80,17 @@ public class MovileService implements IMovileService {
     @Override
     public List<Movile> findAllByOrderByIdAsc() {
         return movileRepository.findAllByOrderByIdAsc();
+    }
+
+    /**
+     * METODO QUE DEVUELVE UNA PAGINA CON TODOS LOS MOVILES
+     *
+     * @param pageable configuracion de la pagina
+     * @return Page<Movile>
+     */
+    @Override
+    public Page<Movile> findAll(Pageable pageable) {
+        return movileRepository.findAll(pageable);
     }
 
     /**
@@ -289,19 +302,16 @@ public class MovileService implements IMovileService {
     }
 
     /**
-     * METODO PARA ELIMINAR UN CONJUNTO DE OBJETOS.
+     * METODO PARA ELIMINAR UN CONJUNTO DE OBJETOS POR SU IDENTIFICADOR.
      *
-     * @param moviles listado de objetos que se quieren eliminar
+     * @param ids identificadores de los objetos a eliminar
      * @return List<Movile> objetos que aun existen en la BD
      */
     @Override
-    public List<Movile> deleteAll(List<Movile> moviles) throws ValueNotFound, BadRequest {
-        for (Movile movile : moviles) {
-            for (File file : movile.getFiles()) {
-                minioAdapter.deleteFile(file.getName());
-            }
+    public List<Movile> deleteAllById(List<Long> ids) throws ValueNotFound, BadRequest {
+        for (Long id : ids) {
+            deleteById(id);
         }
-        movileRepository.deleteAll(moviles);
         return findAllByOrderByIdAsc();
     }
 

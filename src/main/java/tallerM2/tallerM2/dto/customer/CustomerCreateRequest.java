@@ -26,8 +26,8 @@ public class CustomerCreateRequest {
     @Schema(
         description = "Nombre del cliente",
         example = "Juan Diaz Perez",
-        minLength = "3",
-        maxLength = "100"
+        minLength = 3,
+        maxLength = 100
     )
     private String customerName;
 
@@ -39,8 +39,8 @@ public class CustomerCreateRequest {
     @Schema(
         description = "Número de móvil del cliente (8 dígitos)",
         example = "58503871",
-        minLength = "8",
-        maxLength = "8"
+        minLength = 8,
+        maxLength = 8
     )
     private String customerMovile;
 }

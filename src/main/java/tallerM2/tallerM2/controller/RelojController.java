@@ -1,188 +1,113 @@
 package tallerM2.tallerM2.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
-import tallerM2.tallerM2.exceptions.ErrorObject;
-import tallerM2.tallerM2.exceptions.custom.BadRequest;
-import tallerM2.tallerM2.exceptions.custom.Conflict;
-import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
-import tallerM2.tallerM2.model.Reloj;
-import tallerM2.tallerM2.services.servicesImpl.RelojService;
-
-import java.io.IOException;
-import java.util.List;
-
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+import tallerM2.tallerM2.dto.reloj.RelojCreateRequest;
+import tallerM2.tallerM2.dto.reloj.RelojPageResponse;
+import tallerM2.tallerM2.dto.reloj.RelojResponse;
+import tallerM2.tallerM2.dto.reloj.RelojUpdateRequest;
+import tallerM2.tallerM2.exceptions.ErrorResponse;
+import tallerM2.tallerM2.exceptions.custom.BadRequest;
+import tallerM2.tallerM2.model.Reloj;
+import tallerM2.tallerM2.mapper.RelojMapper;
+import tallerM2.tallerM2.services.IRelojService;
 
-import javax.validation.ConstraintViolationException;
-import javax.validation.Valid;
+import java.util.List;
 
 @RestController
 @RequestMapping(value = "/api/v1/reloj")
 @CrossOrigin("*")
-@Tag(name = "reloj", description = "The movile API")
+@Tag(name = "reloj", description = "The reloj API")
+@RequiredArgsConstructor
 public class RelojController {
 
-    @Autowired
-    private RelojService service;
+    private final IRelojService relojService;
+    private final RelojMapper relojMapper;
 
-    @Operation(summary = "Find all reloj", description = "Find all reloj", tags = "reloj")
+    @Operation(summary = "Find all relojes", description = "Find all relojes with pagination", tags = "reloj")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(array = @ArraySchema(schema = @Schema(implementation = Reloj.class)))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = RelojPageResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    @GetMapping(path = {"/all/{taller}"}, produces = "application/json")
-    ResponseEntity<?> all(@PathVariable(value = "taller") String taller) {
-        return ResponseEntity.ok(service.findAll(taller));
-    }
-
-    @Operation(summary = "Find all reloj sorted by id", description = "Find all reloj", tags = "reloj")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(array = @ArraySchema(schema = @Schema(implementation = Reloj.class)))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
-    })
-    @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    @GetMapping(path = {"/all-sorted"}, produces = "application/json")
-    ResponseEntity<?> allSorted() {
-        return ResponseEntity.ok(service.findAllByOrderByIdAsc());
+    @GetMapping(produces = "application/json")
+    public ResponseEntity<RelojPageResponse> findAll(Pageable pageable) {
+        Page<Reloj> relojes = relojService.findAll(pageable);
+        return ResponseEntity.ok(relojMapper.toResponse(relojes));
     }
 
     @Operation(summary = "Find reloj by ID", description = "Search reloj by the id", tags = "reloj")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Reloj.class))),
-            @ApiResponse(responseCode = "404", description = "Reloj not found", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = RelojResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Reloj not found", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    @GetMapping(value = "/get/{id}", produces = "application/json")
-    public ResponseEntity<?> byId(@PathVariable(value = "id") Long id) throws ValueNotFound, BadRequest {
-        try {
-            return ResponseEntity.ok(service.findById(id));
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound(vn.getMessage());
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
-        }
-    }
-
-    @Operation(summary = "Count cant of reloj", description = "count reloj", tags = "reloj")
-    @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    @GetMapping(value = "/getCant/{taller}")
-    public ResponseEntity<?> getCant(@PathVariable(value = "taller") String taller) {
-        return ResponseEntity.ok(service.count(taller));
+    @GetMapping(value = "/{id}", produces = "application/json")
+    public ResponseEntity<RelojResponse> findById(@PathVariable(value = "id") Long id) {
+        return ResponseEntity.ok(relojMapper.toResponse(relojService.findById(id)));
     }
 
     @Operation(summary = "Create new reloj", description = "Create a new reloj", tags = "reloj")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Reloj.class))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-            @ApiResponse(responseCode = "409", description = "This reloj already exists", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = RelojResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "This Reloj already exists", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasRole('MODERATOR')")
     @PostMapping(path = {"/save"}, produces = "application/json")
-    public ResponseEntity<?> save(
-            @Valid
-            @RequestParam("name") String name,
-            @RequestParam("price") int price,
-            @RequestParam("cant") int cant,
-            @RequestParam("taller") String taller,
-            @RequestParam("specialFeature") String specialFeature,
-            @RequestParam("compatibleDevice") String compatibleDevice,
-            @RequestParam("bateryLife") int bateryLife,
-            @RequestParam("files") List<MultipartFile> files
-    ) throws Conflict, BadRequest, IOException {
-        try {
-            return ResponseEntity.ok(service.save(files, name, price, cant, taller,
-                    specialFeature, compatibleDevice, bateryLife));
-        } catch (IOException ex) {
-            throw new BadRequest("Error loading file");
-        } catch (Conflict c) {
-            throw new Conflict(c.getMessage());
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
-        }catch ( ConstraintViolationException valid){
-            throw new ConstraintViolationException("Validation errors: ",valid.getConstraintViolations());
-        }
+    public ResponseEntity<RelojResponse> save(@Valid @RequestBody RelojCreateRequest request) {
+        return ResponseEntity.ok(relojMapper.toResponse(relojService.save(relojMapper.toEntity(request))));
     }
 
-    @Operation(summary = "Update reloj", description = "Update reloj info", tags = "reloj")
+    @Operation(summary = "Update reloj info", description = "Update reloj info", tags = "reloj")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Reloj.class))),
-            @ApiResponse(responseCode = "404", description = "Reloj not found", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = RelojResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Reloj not found", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasRole('MODERATOR')")
     @PutMapping(path = {"/update/{id}"}, produces = "application/json")
-    public ResponseEntity<?> update(
-            @Valid
-            @RequestParam("files") List<MultipartFile> files,
-            @RequestParam("name") String name,
-            @RequestParam("price") int price,
-            @RequestParam("cant") int cant,
-            @RequestParam("taller") String taller,
-            @RequestParam("specialFeature") String specialFeature,
-            @RequestParam("compatibleDevice") String compatibleDevice,
-            @RequestParam("bateryLife") int bateryLife,
-            @PathVariable(value = "id") Long id)
-            throws ValueNotFound, BadRequest, IOException {
-        try {
-            return ResponseEntity.ok(service.update(files, name, price, cant, taller, specialFeature, compatibleDevice, bateryLife, id));
-        } catch (IOException ex) {
-            throw new BadRequest("Error loading file");
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound(vn.getMessage());
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
-        }catch ( ConstraintViolationException valid){
-            throw new ConstraintViolationException("Validation errors: ",valid.getConstraintViolations());
-        }
+    public ResponseEntity<RelojResponse> update(@Valid @RequestBody RelojUpdateRequest request, @PathVariable(value = "id") Long id) {
+        return ResponseEntity.ok(relojMapper.toResponse(relojService.update(relojMapper.toEntity(request), id)));
     }
 
     @Operation(summary = "Delete a reloj by id", description = "Delete a reloj", tags = "reloj")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Reloj.class))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-            @ApiResponse(responseCode = "404", description = "Reloj not found", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = RelojResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Reloj not found", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PreAuthorize("hasRole('MODERATOR')")
     @DeleteMapping(value = "/delete/{id}", produces = "application/json")
-    public ResponseEntity<?> delete(@PathVariable(value = "id") Long id) throws ValueNotFound, BadRequest {
-        try {
-            return ResponseEntity.ok(service.deleteById(id));
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound(vn.getMessage());
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
-        }
+    public ResponseEntity<RelojResponse> delete(@PathVariable(value = "id") Long id) {
+        return ResponseEntity.ok(relojMapper.toResponse(relojService.deleteById(id)));
     }
 
-    @Operation(summary = "Delete relojs", description = "Delete list of relojs", tags = "reloj")
+    @Operation(summary = "Delete relojes", description = "Delete list of relojes", tags = "reloj")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Reloj.class))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-            @ApiResponse(responseCode = "404", description = "Reloj not found", content = @Content(schema = @Schema(implementation = ErrorObject.class))
-            )}
-    )
+            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = RelojResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Reloj not found", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @PreAuthorize("hasRole('MODERATOR')")
     @DeleteMapping(value = "/deleteAll", produces = "application/json")
-    public ResponseEntity<?> deleteAll(@RequestBody List<Reloj> relojs) throws ValueNotFound, BadRequest {
-        try {
-            return ResponseEntity.ok(service.deleteAll(relojs));
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound("Reloj not found");
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
+    public ResponseEntity<List<RelojResponse>> deleteAll(@RequestBody List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new BadRequest("IDs list cannot be null or empty");
         }
+        List<Reloj> deletedRelojes = relojService.deleteAllById(ids);
+        return ResponseEntity.ok(relojMapper.toResponseList(deletedRelojes));
     }
-
 }

@@ -56,8 +56,8 @@ public class ProductUpdateRequest {
     @Schema(
         description = "Nombre del taller al que pertenece",
         example = "Taller 2M",
-        minLength = "1",
-        maxLength = "50"
+        minLength = 1,
+        maxLength = 50
     )
     private String taller;
 

@@ -2,6 +2,7 @@ package tallerM2.tallerM2.mapper;
 
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 import org.mapstruct.factory.Mappers;
 import tallerM2.tallerM2.dto.user.UserCreateRequest;
 import tallerM2.tallerM2.dto.user.UserResponse;

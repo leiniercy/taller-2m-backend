@@ -45,7 +45,7 @@ public class ProductResponse {
     @Schema(
         description = "Nombre del taller al que pertenece",
         example = "Taller 2M",
-        minLength = "1"
+        minLength = 1
     )
     private String taller;
 

@@ -31,7 +31,7 @@ public class GlobalExceptionHandler {
                 .timestamp(Instant.now())
                 .status(HttpStatus.NOT_FOUND.value())
                 .error(HttpStatus.NOT_FOUND.getReasonPhrase())
-                .message(ex.getMessage())
+                .message("Recurso no encontrado")
                 .path(request.getDescription(false).replace("uri=", ""))
                 .businessCode("RESOURCE_NOT_FOUND")
                 .build();
@@ -47,7 +47,7 @@ public class GlobalExceptionHandler {
                 .timestamp(Instant.now())
                 .status(HttpStatus.BAD_REQUEST.value())
                 .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
-                .message(ex.getMessage())
+                .message("Solicitud inválida")
                 .path(request.getDescription(false).replace("uri=", ""))
                 .businessCode("BAD_REQUEST")
                 .build();
@@ -63,7 +63,7 @@ public class GlobalExceptionHandler {
                 .timestamp(Instant.now())
                 .status(HttpStatus.CONFLICT.value())
                 .error(HttpStatus.CONFLICT.getReasonPhrase())
-                .message(ex.getMessage())
+                .message("Conflicto con recurso existente")
                 .path(request.getDescription(false).replace("uri=", ""))
                 .businessCode("CONFLICT")
                 .build();
@@ -99,7 +99,7 @@ public class GlobalExceptionHandler {
                 .timestamp(Instant.now())
                 .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
                 .error(HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase())
-                .message("Error interno del servidor: " + ex.getMessage())
+                .message("Error interno del servidor")
                 .path(request.getDescription(false).replace("uri=", ""))
                 .businessCode("INTERNAL_ERROR")
                 .build();

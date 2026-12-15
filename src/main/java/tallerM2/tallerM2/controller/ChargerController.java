@@ -1,186 +1,108 @@
 package tallerM2.tallerM2.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
-import org.springframework.web.multipart.MultipartFile;
-import tallerM2.tallerM2.exceptions.ErrorObject;
-import tallerM2.tallerM2.exceptions.custom.BadRequest;
-import tallerM2.tallerM2.exceptions.custom.Conflict;
-import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
-import tallerM2.tallerM2.model.Charger;
-import tallerM2.tallerM2.services.servicesImpl.ChargerService;
-
-import java.io.IOException;
-import java.util.List;
-
 import org.springframework.security.access.prepost.PreAuthorize;
-
-import javax.validation.ConstraintViolationException;
-import javax.validation.Valid;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+import tallerM2.tallerM2.dto.charger.ChargerCreateRequest;
+import tallerM2.tallerM2.dto.charger.ChargerPageResponse;
+import tallerM2.tallerM2.dto.charger.ChargerResponse;
+import tallerM2.tallerM2.dto.charger.ChargerUpdateRequest;
+import tallerM2.tallerM2.mapper.ChargerMapper;
+import tallerM2.tallerM2.services.IChargerService;
 
 @RestController
 @RequestMapping(value = "/api/v1/charger")
 @CrossOrigin("*")
-@Tag(name = "charger", description = "The movile API")
+@Tag(name = "charger", description = "The charger API")
+@RequiredArgsConstructor
+@Validated
 public class ChargerController {
 
-    @Autowired
-    private ChargerService service;
+    private final IChargerService chargerService;
+    private final ChargerMapper chargerMapper;
 
-    @Operation(summary = "Find all charger", description = "Find all charger", tags = "charger")
+    @Operation(summary = "Find all chargers", description = "Find all charger with pagination", tags = "charger")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(array = @ArraySchema(schema = @Schema(implementation = Charger.class)))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = ChargerResponse.class))),
     })
     @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    @GetMapping(path = {"/all/{taller}"}, produces = "application/json")
-    ResponseEntity<?> all(@PathVariable(value = "taller") String taller) {
-        return ResponseEntity.ok(service.findAll(taller));
-    }
-
-    @Operation(summary = "Find all charger sorted by id", description = "Find all charger", tags = "charger")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(array = @ArraySchema(schema = @Schema(implementation = Charger.class)))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
-    })
-    @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    @GetMapping(path = {"/all-sorted"}, produces = "application/json")
-    ResponseEntity<?> allSorted() {
-        return ResponseEntity.ok(service.findAllByOrderByIdAsc());
+    @GetMapping(produces = "application/json")
+    public ResponseEntity<ChargerPageResponse> findAll(Pageable pageable) {
+        Page<ChargerResponse> chargers = chargerService.findAll(pageable);
+        ChargerPageResponse response = new ChargerPageResponse();
+        response.setContent(chargers.getContent());
+        response.setTotalPages(chargers.getTotalPages());
+        response.setTotalElements(chargers.getTotalElements());
+        response.setSize(chargers.getSize());
+        response.setNumber(chargers.getNumber());
+        return ResponseEntity.ok(response);
     }
 
     @Operation(summary = "Find charger by ID", description = "Search charger by the id", tags = "charger")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Charger.class))),
-            @ApiResponse(responseCode = "404", description = "Charger not found", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = ChargerResponse.class))),
     })
     @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    @GetMapping(value = "/get/{id}", produces = "application/json")
-    public ResponseEntity<?> byId(@PathVariable(value = "id") Long id) throws ValueNotFound, BadRequest {
-        try {
-            return ResponseEntity.ok(service.findById(id));
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound(vn.getMessage());
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
-        }
-    }
-
-    @Operation(summary = "Count cant of charger", description = "count chargers", tags = "charger")
-    @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    @GetMapping(value = "/getCant/{taller}")
-    public ResponseEntity<?> getCant(@PathVariable(value = "taller") String taller) {
-        return ResponseEntity.ok(service.count(taller));
+    @GetMapping(value = "/{id}", produces = "application/json")
+    public ResponseEntity<ChargerResponse> findById(@PathVariable(value = "id") Long id) {
+        ChargerResponse response = chargerMapper.toResponse(chargerService.findById(id));
+        return ResponseEntity.ok(response);
     }
 
     @Operation(summary = "Create new charger", description = "Create a new charger", tags = "charger")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Charger.class))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-            @ApiResponse(responseCode = "409", description = "This Charger already exists", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = ChargerResponse.class))),
     })
     @PreAuthorize("hasRole('MODERATOR')")
     @PostMapping(path = {"/save"}, produces = "application/json")
-    public ResponseEntity<?> save(
-            @Valid
-            @RequestParam("name") String name,
-            @RequestParam("price") int price,
-            @RequestParam("cant") int cant,
-            @RequestParam("taller") String taller,
-            @RequestParam("connectorType") String connectorType,
-            @RequestParam("compatibleDevice") String compatibleDevice,
-            @RequestParam("files") List<MultipartFile> files
-    ) throws Conflict, BadRequest, IOException {
-        try {
-            return ResponseEntity.ok(service.save(files, name, price, cant, taller,
-                    connectorType, compatibleDevice));
-        } catch (IOException ex) {
-            throw new BadRequest("Error loading file");
-        } catch (Conflict c) {
-            throw new Conflict(c.getMessage());
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
-        }catch ( ConstraintViolationException valid){
-            throw new ConstraintViolationException("Validation errors: ",valid.getConstraintViolations());
-        }
+    public ResponseEntity<ChargerResponse> save(@Valid @RequestBody ChargerCreateRequest request) {
+        ChargerResponse response = chargerMapper.toResponse(chargerService.save(chargerMapper.toEntity(request)));
+        return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "Update charger", description = "Update charger info", tags = "charger")
+    @Operation(summary = "Update charger info", description = "Update charger info", tags = "charger")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Charger.class))),
-            @ApiResponse(responseCode = "404", description = "Charger not found", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = ChargerResponse.class))),
     })
     @PreAuthorize("hasRole('MODERATOR')")
     @PutMapping(path = {"/update/{id}"}, produces = "application/json")
-    public ResponseEntity<?> update(@Valid
-                                    @RequestParam("files") List<MultipartFile> files,
-                                    @RequestParam("name") String name,
-                                    @RequestParam("price") int price,
-                                    @RequestParam("cant") int cant,
-                                    @RequestParam("taller") String taller,
-                                    @RequestParam("connectorType") String connectorType,
-                                    @RequestParam("compatibleDevice") String compatibleDevice,
-                                    @PathVariable(value = "id") Long id)
-            throws ValueNotFound, BadRequest, IOException {
-        try {
-            return ResponseEntity.ok(service.update(files, name, price, cant, taller, connectorType, compatibleDevice, id));
-        } catch (IOException ex) {
-            throw new BadRequest("Error loading file");
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound(vn.getMessage());
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
-        }catch ( ConstraintViolationException valid){
-            throw new ConstraintViolationException("Validation errors: ",valid.getConstraintViolations());
-        }
+    public ResponseEntity<ChargerResponse> update(@Valid @RequestBody ChargerUpdateRequest request, @PathVariable(value = "id") Long id) {
+        ChargerResponse response = chargerMapper.toResponse(chargerService.update(chargerMapper.toEntity(request), id));
+        return ResponseEntity.ok(response);
     }
 
     @Operation(summary = "Delete a charger by id", description = "Delete a charger", tags = "charger")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Charger.class))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-            @ApiResponse(responseCode = "404", description = "Charger not found", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
+            @ApiResponse(responseCode = "204", description = "successful deletion"),
     })
     @PreAuthorize("hasRole('MODERATOR')")
-    @DeleteMapping(value = "/delete/{id}", produces = "application/json")
-    public ResponseEntity<?> delete(@PathVariable(value = "id") Long id) throws ValueNotFound, BadRequest {
-        try {
-            return ResponseEntity.ok(service.deleteById(id));
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound(vn.getMessage());
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
-        }
+    @DeleteMapping(value = "/delete/{id}")
+    public ResponseEntity<Void> delete(@PathVariable(value = "id") Long id) {
+        chargerService.deleteById(id);
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(summary = "Delete chargers", description = "Delete list of chargers", tags = "charger")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = Charger.class))),
-            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class))),
-            @ApiResponse(responseCode = "404", description = "Charger not found", content = @Content(schema = @Schema(implementation = ErrorObject.class))
-            )}
-    )
+            @ApiResponse(responseCode = "200", description = "successful operation"),
+    })
     @PreAuthorize("hasRole('MODERATOR')")
-    @DeleteMapping(value = "/deleteAll", produces = "application/json")
-    public ResponseEntity<?> deleteAll(@RequestBody List<Charger> chargers) throws ValueNotFound, BadRequest {
-        try {
-            return ResponseEntity.ok(service.deleteAll(chargers));
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound("Charger not found");
-        } catch (BadRequest br) {
-            throw new BadRequest("Bad request");
+    @DeleteMapping(value = "/deleteAll")
+    public ResponseEntity<Void> deleteAll(@RequestBody java.util.List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new RuntimeException("IDs list cannot be null or empty");
         }
+        chargerService.deleteAllById(ids);
+        return ResponseEntity.ok().build();
     }
-
 }

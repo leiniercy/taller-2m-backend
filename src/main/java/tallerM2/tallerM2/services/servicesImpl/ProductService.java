@@ -23,7 +23,6 @@ import tallerM2.tallerM2.model.Product;
 import tallerM2.tallerM2.repository.ProductRepository;
 import tallerM2.tallerM2.services.IProductService;
 import tallerM2.tallerM2.utils.MinioAdapter;
-import tallerM2.tallerM2.utils.FileService;
 
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;

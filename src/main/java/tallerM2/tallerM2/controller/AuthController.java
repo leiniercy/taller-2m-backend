@@ -1,10 +1,12 @@
-/*
- * To change this license header, choose License Headers in Project Properties.
- * To change this template file, choose Tools | Templates
- * and open the template in the editor.
- */
 package tallerM2.tallerM2.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -13,61 +15,48 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Autowired;
 import tallerM2.tallerM2.configuration.dto.JwtResponse;
 import tallerM2.tallerM2.configuration.dto.SignInRequest;
 import tallerM2.tallerM2.configuration.dto.SignUpRequest;
 import tallerM2.tallerM2.configuration.jwt.JwtUtil;
-import tallerM2.tallerM2.configuration.service.UserDetailsImpl;
+import tallerM2.tallerM2.exceptions.ErrorResponse;
 import tallerM2.tallerM2.model.ERole;
 import tallerM2.tallerM2.model.Role;
 import tallerM2.tallerM2.model.User;
 import tallerM2.tallerM2.repository.RoleRepository;
 import tallerM2.tallerM2.repository.UserRepository;
+import tallerM2.tallerM2.services.IUserService;
 import tallerM2.tallerM2.utils.EmailSenderService;
+
 import java.security.SecureRandom;
-import tallerM2.tallerM2.exceptions.custom.BadRequest;
-import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
-import tallerM2.tallerM2.services.servicesImpl.UserService;
-import tallerM2.tallerM2.utils.Util;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 @CrossOrigin(origins = "*", methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE})
+@Tag(name = "auth", description = "The auth API")
+@RequiredArgsConstructor
 public class AuthController {
 
-    private UserRepository userRepository;
-    private RoleRepository roleRepository;
-    private PasswordEncoder passwordEncoder;
-    private AuthenticationManager authenticationManager;
-    private JwtUtil jwtUtil;
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
+    private final JwtUtil jwtUtil;
+    private final EmailSenderService senderService;
+    private final IUserService userService;
 
-    @Autowired
-    private EmailSenderService senderService;
-    @Autowired
-    private UserService userService;
-
-    public AuthController(UserRepository userRepository,
-            PasswordEncoder passwordEncoder,
-            RoleRepository roleRepository,
-            AuthenticationManager authenticationManager,
-            JwtUtil jwtUtil) {
-        this.userRepository = userRepository;
-        this.roleRepository = roleRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.authenticationManager = authenticationManager;
-        this.jwtUtil = jwtUtil;
-    }
-
+    @Operation(summary = "User sign in", description = "Authenticate user and return JWT token", tags = "auth")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = JwtResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @PostMapping("/signin")
-    public ResponseEntity<?> signin(@RequestBody SignInRequest signInRequest) {
-        Authentication authentication = authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(signInRequest.getUsername(), signInRequest.getPassword()));
+    public ResponseEntity<JwtResponse> signin(@RequestBody SignInRequest signInRequest) {
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(signInRequest.getUsername(), signInRequest.getPassword()));
         SecurityContextHolder.getContext().setAuthentication(authentication);
         String jwt = jwtUtil.generateJwtToken(authentication);
         JwtResponse res = new JwtResponse();
@@ -75,19 +64,25 @@ public class AuthController {
         return ResponseEntity.ok(res);
     }
 
+    @Operation(summary = "User sign up", description = "Register a new user", tags = "auth")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "successful operation"),
+            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "500", description = "Internal server error", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @PostMapping("/signup")
     public ResponseEntity<String> signup(@RequestBody SignUpRequest signUpRequest) {
         if (userRepository.existsByUsername(signUpRequest.getUsername())) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("username is already taken");
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Username already taken");
         }
         if (userRepository.existsByEmail(signUpRequest.getEmail())) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("email is already taken");
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Email already taken");
         }
         String hashedPassword = passwordEncoder.encode(signUpRequest.getPassword());
         Set<Role> roles = new HashSet<>();
         Optional<Role> userRole = roleRepository.findByName(ERole.ROLE_USER);
         if (userRole.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("role not found");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Role not configured");
         }
         roles.add(userRole.get());
         User user = new User();
@@ -97,33 +92,42 @@ public class AuthController {
         user.setPassword(hashedPassword);
         user.setRoles(roles);
         userRepository.save(user);
-        return ResponseEntity.ok("User registered success");
+        return ResponseEntity.ok("User registered");
     }
-    
+
+    @Operation(summary = "Find user by email", description = "Search user by email", tags = "auth")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "successful operation", content = @Content(schema = @Schema(implementation = tallerM2.tallerM2.dto.user.UserResponse.class))),
+            @ApiResponse(responseCode = "404", description = "User not found", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @GetMapping("/get/{email}")
-    public ResponseEntity<?> findByEmail( @PathVariable(value = "email") String email ) throws ValueNotFound, BadRequest{
-    try {
+    public ResponseEntity<tallerM2.tallerM2.dto.user.UserResponse> findByEmail(@PathVariable(value = "email") String email) {
         return ResponseEntity.ok(userService.findByEmail(email));
-        } catch (ValueNotFound vn) {
-            throw new ValueNotFound(vn.getMessage());
-        }catch (BadRequest bd) {
-            throw new BadRequest("Bad request");
-        }
-    
     }
 
+    @Operation(summary = "Send password reset email", description = "Send a password reset email to the user", tags = "auth")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Email sent successfully"),
+            @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
     @GetMapping("/email/{email}")
-    public ResponseEntity<String> sendEmail( @PathVariable(value = "email") String email ) throws BadRequest {
-        try {
-        String claveAleatoria = Util.generarClave(8); // Generar una clave aleatoria de 8 caracteres
-                   senderService.sendSimpleEmail(email,
+    public ResponseEntity<Void> sendEmail(@PathVariable(value = "email") String email) {
+        String claveAleatoria = generarClaveAleatoria(8);
+        senderService.sendSimpleEmail(
+                email,
                 "Taller, cambio de contraseña",
-                "Su nueva contraseña es " + claveAleatoria );
-        return ResponseEntity.ok(claveAleatoria);    
-        } catch (Exception ex) {
-            throw new BadRequest("Bad request: " + ex.getMessage());
-        }
-   
+                "Su nueva contraseña es " + claveAleatoria);
+        return ResponseEntity.ok().build();
     }
 
+    private String generarClaveAleatoria(int longitud) {
+        final String CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+        SecureRandom random = new SecureRandom();
+        StringBuilder sb = new StringBuilder(longitud);
+        for (int i = 0; i < longitud; i++) {
+            sb.append(CHARACTERS.charAt(random.nextInt(CHARACTERS.length())));
+        }
+        return sb.toString();
+    }
 }

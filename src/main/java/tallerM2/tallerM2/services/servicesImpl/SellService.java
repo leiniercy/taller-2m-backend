@@ -3,7 +3,10 @@ package tallerM2.tallerM2.services.servicesImpl;
 
 import java.time.DayOfWeek;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import tallerM2.tallerM2.dto.sell.SellCreateRequest;
 import tallerM2.tallerM2.exceptions.custom.BadRequest;
 import tallerM2.tallerM2.exceptions.custom.Conflict;
 import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
@@ -61,6 +64,17 @@ public class SellService implements ISellService {
     }
 
     /**
+     * METODO QUE DEVUELVE UNA PAGINA CON TODAS LAS VENTAS
+     *
+     * @param pageable configuracion de la pagina
+     * @return Page<Sell>
+     */
+    @Override
+    public Page<Sell> findAll(Pageable pageable) {
+        return sellRepository.findAll(pageable);
+    }
+
+    /**
      * METODO QUE DEVUELVE UNA LISTA ORDENADA ASCENDENTEMENTE CON TODOS LOS
      * OBJETOS DE UN MISMO TIPO ESPECIFICADO PREVIAMENTE
      *
@@ -68,8 +82,18 @@ public class SellService implements ISellService {
      */
     @Override
     public List<Sell> findAllOrderByIdAsc() {
-        return em.createQuery("SELECT s FROM Sell s ORDER BY s.id")
-                .getResultList();
+        return sellRepository.findAllOrderByIdAsc();
+    }
+
+    /**
+     * METODO QUE DEVUELVE UNA PAGINA ORDENADA ASCENDENTEMENTE CON TODAS LAS VENTAS
+     *
+     * @param pageable configuracion de la pagina
+     * @return Page<Sell>
+     */
+    @Override
+    public Page<Sell> findAllOrderByIdAsc(Pageable pageable) {
+        return sellRepository.findAllByOrderByIdAsc(pageable);
     }
 
     /**
@@ -86,6 +110,19 @@ public class SellService implements ISellService {
                 .setParameter("fecha", sellDate)
                 .setParameter("taller", taller)
                 .getResultList();
+    }
+
+    /**
+     * METODO QUE DEVUELVE UNA PAGINA DE VENTAS DE UNA FECHA Y TALLER
+     *
+     * @param sellDate fecha de la venta
+     * @param taller nombre del taller
+     * @param pageable configuracion de la pagina
+     * @return Page<Sell>
+     */
+    @Override
+    public Page<Sell> findAllByDate(LocalDate sellDate, String taller, Pageable pageable) {
+        return sellRepository.findAllByDate(sellDate, taller, pageable);
     }
 
     /**
@@ -138,6 +175,24 @@ public class SellService implements ISellService {
 
 
     /**
+     * Guarda una venta individual a partir del DTO de creacion.
+     *
+     * @param sellRequest DTO con la informacion de la venta
+     * @return Sell la venta guardada
+     */
+    @Override
+    public Sell save(SellCreateRequest sellRequest) throws Conflict, BadRequest {
+        Sell sell = new Sell();
+        sell.setTallerName(sellRequest.getTallerName());
+        sell.setSellDate(sellRequest.getSellDate());
+        sell.setUsername(sellRequest.getUsername());
+        sell.setDescription(sellRequest.getDescription());
+        sell.setCantProduct(sellRequest.getCantProduct() != null ? sellRequest.getCantProduct() : 0);
+        sell.setSalePrice(sellRequest.getSalePrice());
+        return sellRepository.save(sell);
+    }
+
+    /**
      * METODO PARA VERIFICAR SI EL MOVIL EXISTE, PREGUNTANDO POR EL ID
      *
      * @param sell Informacion de la venta que se quiere eliminar. No debe ser vacio
@@ -188,7 +243,6 @@ public class SellService implements ISellService {
      * @param sales listado de objetos a eliminar
      * @return List<Sell> listado actualizado con la informacion que queda en la BD
      */
-    @Override
     public List<Sell> deleteAll(List<Sell> sales) throws ValueNotFound, BadRequest {
         sellRepository.deleteAll(sales);
         for (Sell s : sales) {
@@ -200,6 +254,21 @@ public class SellService implements ISellService {
             //actualizo la cantidad real de productos sumandole la cantidad vendida
             product.setCant(s.getProduct().getCant() + s.getCantProduct());
             s.setProduct(productRepository.save(product));
+        }
+        return findAllOrderByIdAsc();
+    }
+
+    /**
+     * METODO PARA ELIMINAR UN CONJUNTO DE VENTAS POR SUS IDENTIFICADORES,
+     * RESTABLECIENDO EL STOCK DEL PRODUCTO VENDIDO.
+     *
+     * @param ids identificadores de las ventas a eliminar
+     * @return List<Sell> listado actualizado con la informacion que queda en la BD
+     */
+    @Override
+    public List<Sell> deleteAllById(List<Long> ids) throws ValueNotFound, BadRequest {
+        for (Long id : ids) {
+            deleteById(id);
         }
         return findAllOrderByIdAsc();
     }

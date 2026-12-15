@@ -221,10 +221,10 @@ public class ProductController {
     }
 
     @Operation(summary = "Get image by name", description = "Get image by name from the server", tags = "product")
-    @GetMapping(path = "/image/{name}")
-    public ResponseEntity<?> obtenerImagen(@PathVariable String name) throws IOException {
+    @GetMapping(path = "/image/{name}", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> obtenerImagen(@PathVariable String name) throws IOException {
         return ResponseEntity.status(HttpStatus.OK)
-                .contentType(MediaType.valueOf("image/png"))
-                .body(null); // Implementar cuando MinIO tenga archivo
+                .contentType(MediaType.IMAGE_PNG)
+                .body(null);
     }
 }

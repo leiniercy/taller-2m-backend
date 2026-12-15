@@ -28,8 +28,8 @@ public class UserUpdateRequest {
     @Schema(
         description = "Nombre de usuario único",
         example = "johndoe",
-        minLength = "3",
-        maxLength = "50"
+        minLength = 3,
+        maxLength = 50
     )
     private String username;
 
@@ -39,7 +39,7 @@ public class UserUpdateRequest {
     @Schema(
         description = "Correo electrónico único",
         example = "john@example.com",
-        maxLength = "100"
+        maxLength = 100
     )
     private String email;
 
@@ -48,8 +48,8 @@ public class UserUpdateRequest {
     @Schema(
         description = "Nombre del taller al que pertenece",
         example = "Taller 2M",
-        minLength = "1",
-        maxLength = "50"
+        minLength = 1,
+        maxLength = 50
     )
     private String taller;
 
