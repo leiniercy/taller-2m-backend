@@ -114,7 +114,7 @@ public class UserController {
     })
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping(path = {"/save"}, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<UserResponse> save(@RequestBody UserCreateRequest userRequest) {
+    public ResponseEntity<UserResponse> save(@Valid @RequestBody UserCreateRequest userRequest) {
         return ResponseEntity.ok(userService.save(userRequest));
     }
 
@@ -125,7 +125,7 @@ public class UserController {
     })
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping(path = {"/update/{id}"}, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<UserResponse> update(@RequestBody UserUpdateRequest userRequest,
+    public ResponseEntity<UserResponse> update(@Valid @RequestBody UserUpdateRequest userRequest,
             @PathVariable Long id) {
         return ResponseEntity.ok(userService.update(userRequest, id));
     }

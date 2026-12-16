@@ -169,7 +169,7 @@ public class ProductController {
     @PreAuthorize("hasRole('MODERATOR')")
     @PostMapping(path = {"/save"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ProductResponse> save(
-            @Parameter(description = "Product data") @RequestPart("product") ProductCreateRequest request,
+            @Valid @Parameter(description = "Product data") @RequestPart("product") ProductCreateRequest request,
             @Parameter(description = "Product images (optional)") @RequestPart(value = "files", required = false) List<MultipartFile> files
     ) throws IOException {
         ProductResponse response = files != null && !files.isEmpty()
@@ -188,7 +188,7 @@ public class ProductController {
     @PutMapping(path = {"/update/{id}"}, consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ProductResponse> update(
             @PathVariable Long id,
-            @Parameter(description = "Product data") @RequestPart("product") ProductUpdateRequest request,
+            @Valid @Parameter(description = "Product data") @RequestPart("product") ProductUpdateRequest request,
             @Parameter(description = "Product images (optional)") @RequestPart(value = "files", required = false) List<MultipartFile> files
     ) throws IOException {
         return ResponseEntity.ok(files != null && !files.isEmpty()
