@@ -11,9 +11,9 @@ import tallerM2.tallerM2.repository.UserRepository;
 import tallerM2.tallerM2.services.IUserService;
 import tallerM2.tallerM2.utils.Util;
 
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
-import javax.persistence.Query;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;

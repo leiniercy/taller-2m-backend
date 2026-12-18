@@ -114,7 +114,9 @@ class SecurityCriticalMockMvcTests {
     @Test
     void c4_imagen_nombre_valido_no_400_por_nombre() throws Exception {
         mockMvc.perform(get("/api/v1/product/image/foto.png"))
-                .andExpect(status().isNotEqualTo(400));
+                .andExpect(result -> org.hamcrest.MatcherAssert.assertThat(
+                        result.getResponse().getStatus(),
+                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.equalTo(400))));
     }
 
     @Test

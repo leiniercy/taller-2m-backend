@@ -22,13 +22,10 @@ public class MinioConfig {
 
     @Bean
     public MinioClient generateMinioClient() {
-        try {
-            MinioClient client = new MinioClient(url, accessKey, secretKey);
-            return client;
-        } catch (Exception e) {
-            throw new RuntimeException(e.getMessage());
-        }
-
+        return MinioClient.builder()
+                .endpoint(url)
+                .credentials(accessKey, secretKey)
+                .build();
     }
 }
 
