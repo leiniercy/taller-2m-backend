@@ -25,10 +25,10 @@ import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
 import tallerM2.tallerM2.model.*;
 import tallerM2.tallerM2.services.servicesImpl.ProductService;
 
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
-import javax.validation.ConstraintViolationException;
-import javax.validation.Valid;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 
@@ -208,7 +208,11 @@ public class ProductController {
 
     @Operation(summary = "Get image by name",description = "Get image by name from the server",tags = "product")
     @GetMapping(path = "/image/{name}")
+    @PreAuthorize("hasRole('ADMIN') or hasRole('MODERATOR')")
     public ResponseEntity<?> obtenerImagen(@PathVariable(value = "name") String name) throws IOException {
+        if (name == null || name.isBlank() || name.contains("..") || name.contains("/") || name.contains("\\")) {
+            return ResponseEntity.badRequest().body("Nombre de archivo no válido");
+        }
         return ResponseEntity.status(HttpStatus.OK)
                 .contentType(MediaType.valueOf("image/png"))
                 .body(minioAdapter.getFile(name));

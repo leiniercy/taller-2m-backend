@@ -119,7 +119,7 @@ public class AuthController {
                    senderService.sendSimpleEmail(email,
                 "Taller, cambio de contraseña",
                 "Su nueva contraseña es " + claveAleatoria );
-        return ResponseEntity.ok(claveAleatoria);    
+        return ResponseEntity.ok("Clave enviada al correo");    
         } catch (Exception ex) {
             throw new BadRequest("Bad request: " + ex.getMessage());
         }

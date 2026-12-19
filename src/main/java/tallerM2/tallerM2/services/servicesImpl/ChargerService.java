@@ -14,9 +14,9 @@ import tallerM2.tallerM2.repository.ChargerRepository;
 import tallerM2.tallerM2.services.IChargerService;
 import tallerM2.tallerM2.utils.Util;
 
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
-import javax.persistence.Query;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
 import java.io.IOException;
 import java.util.LinkedList;
 import java.util.List;
