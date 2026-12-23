@@ -1,6 +1,6 @@
 package tallerM2.tallerM2.model;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 
 @Entity
 @Table(name = "roles")

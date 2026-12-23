@@ -33,3 +33,9 @@ build/
 .vscode/
 
 graphify-out/
+
+# local env files
+.env
+.env.development
+.env.production
+.secrets/

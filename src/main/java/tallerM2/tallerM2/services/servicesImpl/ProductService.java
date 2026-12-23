@@ -26,9 +26,9 @@ import tallerM2.tallerM2.services.IProductService;
 import tallerM2.tallerM2.utils.Util;
 import tallerM2.tallerM2.repository.ProductRepository;
 
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
-import javax.persistence.Query;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
 
 import tallerM2.tallerM2.utils.MinioAdapter;
 

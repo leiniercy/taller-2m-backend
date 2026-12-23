@@ -1,18 +1,5 @@
 package tallerM2.tallerM2.controller;
 
-import com.itextpdf.text.BaseColor;
-import com.itextpdf.text.Document;
-import com.itextpdf.text.DocumentException;
-import com.itextpdf.text.Element;
-import com.itextpdf.text.Font;
-import com.itextpdf.text.PageSize;
-import com.itextpdf.text.Paragraph;
-import com.itextpdf.text.Phrase;
-import com.itextpdf.text.Rectangle;
-import com.itextpdf.text.pdf.PdfContentByte;
-import com.itextpdf.text.pdf.PdfPCell;
-import com.itextpdf.text.pdf.PdfPTable;
-import com.itextpdf.text.pdf.PdfWriter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -20,7 +7,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.apache.commons.lang3.builder.CompareToBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -31,16 +17,15 @@ import tallerM2.tallerM2.exceptions.custom.Conflict;
 import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
 import tallerM2.tallerM2.model.Sell;
 import tallerM2.tallerM2.services.servicesImpl.SellService;
+import tallerM2.tallerM2.utils.PdfReports;
 import tallerM2.tallerM2.utils.dto.SellMonthRequest;
 import tallerM2.tallerM2.utils.dto.SellRequest;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.time.LocalDate;
-import java.util.*;
-import javax.servlet.http.HttpServletResponse;
+import java.util.LinkedList;
+import java.util.List;
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -172,116 +157,12 @@ public class SellController {
             HttpServletResponse response,
             @PathVariable(value = "taller") String taller,
             @RequestBody List<Sell> sales
-    ) throws IOException, DocumentException {
-
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        // Creamos el documento PDF
-        Document document = new Document(PageSize.A4, 50, 50, 50, 50);
-        PdfWriter.getInstance(document, baos);
-        // Abrir el documento PDF
-        document.open();
-
-        Paragraph header = new Paragraph(taller + "\nReporte de diario\n\n", new Font(Font.FontFamily.HELVETICA, 18, Font.BOLD));
-        header.setAlignment(Element.ALIGN_CENTER);
-        document.add(header);
-        document.add(reportSaleTable(sales));
-        //Cerramos el documento PDF
-        document.close();
+    ) throws IOException {
+        byte[] pdf = PdfReports.dailyReport(taller, sales);
         response.setHeader("Content-Disposition", "attachment; filename=reporte.pdf");
         response.setContentType("application/pdf");
-        response.setContentLength(baos.size());
-        return ResponseEntity.ok(baos.toByteArray());
-    }
-
-    //PDF Reporte Diario
-    private PdfPTable reportSaleTable(List<Sell> sales) {
-        PdfPTable table = new PdfPTable(new float[]{2, 2, 1, 1, 2, 1});
-        table.setWidthPercentage(100);
-
-        PdfPCell cell = new PdfPCell(new Paragraph("Nombre del cliente"));
-        cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-        table.addCell(cell);
-
-        cell = new PdfPCell(new Paragraph("Producto"));
-        cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-        table.addCell(cell);
-
-        cell = new PdfPCell(new Paragraph("Cantidad"));
-        cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-        table.addCell(cell);
-
-        cell = new PdfPCell(new Paragraph("Usuario"));
-        cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-        table.addCell(cell);
-
-        cell = new PdfPCell(new Paragraph("Descripción"));
-        cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-        table.addCell(cell);
-
-        cell = new PdfPCell(new Paragraph("Precio de venta"));
-        cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-        table.addCell(cell);
-
-        Collections.sort(sales, new Comparator<>() {
-            @Override
-            public int compare(Sell o1, Sell o2) {
-                return new CompareToBuilder()
-                        .append(o1.getUsername(), o2.getUsername())
-                        .append(o1.getCustomer().getCustomerName(), o2.getCustomer().getCustomerName())
-                        .append(o1.getProduct().getName(), o2.getProduct().getName())
-                        .toComparison();
-            }
-        });
-
-        int total = 0;
-        for (Sell sell : sales) {
-            //Nombre del cliente
-            cell = new PdfPCell(new Paragraph(sell.getCustomer().getCustomerName()));
-            cell.setPadding(5);
-            cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-            table.addCell(cell);
-            //Nombre del producto
-            cell = new PdfPCell(new Paragraph(sell.getProduct().getName()));
-            cell.setPadding(5);
-            cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-            table.addCell(cell);
-            //Cantidad de producto
-            cell = new PdfPCell(new Paragraph(Integer.toString(sell.getCantProduct())));
-            cell.setPadding(5);
-            cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-            table.addCell(cell);
-            //Nombre de usuario
-            cell = new PdfPCell(new Paragraph(sell.getUsername()));
-            cell.setPadding(5);
-            cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-            table.addCell(cell);
-            //Descripcion
-            cell = new PdfPCell(new Paragraph(sell.getDescription()));
-            cell.setPadding(5);
-            cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-            table.addCell(cell);
-            //Precio de venta
-            cell = new PdfPCell(new Paragraph(Integer.toString(sell.getSalePrice())));
-            cell.setPadding(5);
-            cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-            table.addCell(cell);
-
-            total += sell.getSalePrice();
-        }
-
-        // Agregar una fila con la suma total
-        cell = new PdfPCell(new Paragraph("Total", new Font(Font.FontFamily.HELVETICA, 12, Font.BOLD)));
-        cell.setColspan(5);
-        cell.setPadding(5);
-        cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-        table.addCell(cell);
-
-        cell = new PdfPCell(new Paragraph(Integer.toString(total)));
-        cell.setHorizontalAlignment(Element.ALIGN_CENTER);
-        cell.setPadding(5);
-        table.addCell(cell);
-
-        return table;
+        response.setContentLength(pdf.length);
+        return ResponseEntity.ok(pdf);
     }
 
     @Operation(summary = "Return info of sale", description = "Return info of sale", tags = "sell")
@@ -292,110 +173,12 @@ public class SellController {
             @PathVariable(value = "taller") String taller,
             @PathVariable(value = "name") String name,
             @RequestBody List<Sell> sales
-    ) throws IOException, DocumentException, ParseException {
-
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        // Creamos el documento PDF
-        Rectangle carta = new Rectangle(612, 792); // Tamaño carta en puntos (72 puntos por pulgada)
-        Document document = new Document(carta, 72, 72, 72, 72); // Márgenes de 1 pulgada en todos los lados (72 puntos por pulgada)
-        PdfWriter.getInstance(document, baos);
-        // Abrir el documento PDF
-        document.open();
-        String tallerName = "";
-        if (taller.equals("Taller 2M")) {
-            tallerName = "Taller T2";
-        } else {
-            tallerName = "Taller TM";
-        }
-        // Encabezado del recibo
-        Paragraph header = new Paragraph(tallerName + "\n", new Font(Font.FontFamily.HELVETICA, 16, Font.BOLD));
-        header.setAlignment(Element.ALIGN_CENTER);
-        document.add(header);
-        //Fecha y hora        
-        SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm");
-        String dateStr = dateFormat.format(new Date());
-
-        SimpleDateFormat dateOnlyFormat = new SimpleDateFormat("dd/MM/yyyy");
-        String date = dateOnlyFormat.format(dateFormat.parse(dateStr));
-
-        SimpleDateFormat timeOnlyFormat = new SimpleDateFormat("HH:mm");
-        String time = timeOnlyFormat.format(dateFormat.parse(dateStr));
-
-        Paragraph customerInfo = new Paragraph("Usuario: " + name + "\nCliente: " + sales.get(0).getCustomer().getCustomerName() + "\nFecha: " + date + "  Hora: " + time + "\n\n", new Font(Font.FontFamily.HELVETICA, 12));
-        customerInfo.setAlignment(Element.ALIGN_JUSTIFIED);
-        document.add(customerInfo);
-
-        // Tabla de detalles de venta
-        document.add(reporteVenta(sales));
-        //Importe de compra
-        double total = sales.stream().mapToDouble(Sell::getSalePrice).sum();
-        Paragraph totalInfo = new Paragraph("\n\nSALDO TOTAL: $" + String.format("%.2f", total), new Font(Font.FontFamily.HELVETICA, 12, Font.BOLD));
-        totalInfo.setAlignment(Element.ALIGN_RIGHT);
-        document.add(totalInfo);
-        //Garantia
-        Paragraph garantia = new Paragraph("Garantía: 7 días \nNota: La garantía no incluye daños causados como: golpes, caídas, que se moje, etc.", new Font(Font.FontFamily.HELVETICA, 12));
-        garantia.setAlignment(Element.ALIGN_JUSTIFIED);
-        document.add(garantia);
-        //Saludo 
-        Paragraph saludo = new Paragraph("\n\nCOPIA DEL CLIENTE\nGracias por su visita", new Font(Font.FontFamily.HELVETICA, 10));
-        saludo.setAlignment(Element.ALIGN_CENTER);
-        document.add(saludo);
-        //Cerramos el documento PDF
-        document.close();
+    ) throws IOException {
+        byte[] pdf = PdfReports.saleReceipt(taller, name, sales);
         response.setHeader("Content-Disposition", "attachment; filename=venta.pdf");
         response.setContentType("application/pdf");
-        response.setContentLength(baos.size());
-        return ResponseEntity.ok(baos.toByteArray());
-    }
-
-    private PdfPTable reporteVenta(List<Sell> sales) throws DocumentException {
-        // Tabla de detalles de venta
-        PdfPTable table = new PdfPTable(3);
-        table.setWidthPercentage(100);
-        table.setWidths(new int[]{2, 1, 1});
-        PdfPCell cell = new PdfPCell(new Phrase("Servicio"));
-        cell.setPadding(5);
-        cell.setBorderColor(BaseColor.WHITE);
-        cell.setHorizontalAlignment(Element.ALIGN_JUSTIFIED);
-        table.addCell(cell);
-        //Cantidad
-        cell = new PdfPCell(new Phrase("Cantidad"));
-        cell.setPadding(5);
-        cell.setBorderColor(BaseColor.WHITE);
-        cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-        table.addCell(cell);
-        //Precio
-        cell = new PdfPCell(new Phrase("Precio"));
-        cell.setPadding(5);
-        cell.setBorderColor(BaseColor.WHITE);
-        cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-        table.addCell(cell);
-
-        for (Sell sell : sales) {
-            //Nombre del producto
-            cell = new PdfPCell(new Phrase(String.valueOf(sell.getProduct().getName())));
-            cell.setPadding(5);
-            cell.setBorderColor(BaseColor.WHITE);
-            cell.setHorizontalAlignment(Element.ALIGN_JUSTIFIED);
-            table.addCell(cell);
-
-            //Nombre del producto
-            cell = new PdfPCell(new Phrase(String.valueOf(sell.getCantProduct())));
-            cell.setBorderColor(BaseColor.WHITE);
-            cell.setPadding(5);
-            cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            table.addCell(cell);
-
-            //Nombre del producto
-            cell = new PdfPCell(new Phrase(String.valueOf(sell.getSalePrice())));
-            cell.setBorderColor(BaseColor.WHITE);
-            cell.setPadding(5);
-            cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            table.addCell(cell);
-
-        }
-
-        return table;
+        response.setContentLength(pdf.length);
+        return ResponseEntity.ok(pdf);
     }
 
     @Operation(summary = "Find a sell by ID", description = "Search sell by the id", tags = "sell")

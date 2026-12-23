@@ -26,16 +26,17 @@ import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
 import tallerM2.tallerM2.services.IProductService;
 import tallerM2.tallerM2.utils.MinioAdapter;
 
-import javax.validation.Valid;
-import javax.validation.constraints.Max;
-import javax.validation.constraints.Min;
-import javax.validation.constraints.Size;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 
 /**
  * Controller de productos.
- * Criterios de aceptación CA3.1 (DTOs), CA3.2 (validación), CA3.3 (paginación), CA3.4 (error handling).
+ * Criterios de aceptación CA3.1 (DTOs), CA3.2 (validación), CA3.3 (paginación),
+ * CA3.4 (error handling).
  */
 @RestController
 @RequestMapping(value = "/api/v1/product")
@@ -55,13 +56,12 @@ public class ProductController {
             @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
     })
     @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    @GetMapping(path = {"/all/{taller}"}, produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(path = { "/all/{taller}" }, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> all(
             @PathVariable(value = "taller") String taller,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(defaultValue = "name,asc") String sort
-    ) {
+            @RequestParam(defaultValue = "name,asc") String sort) {
         Sort.Direction direction = sort.contains(",desc") ? Sort.Direction.DESC : Sort.Direction.ASC;
         String[] sortParams = sort.split(",");
         Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
@@ -75,12 +75,11 @@ public class ProductController {
             @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
     })
     @PreAuthorize("hasRole('USER') or hasRole('MODERATOR')")
-    @GetMapping(path = {"/all/product/cant/{taller}"}, produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(path = { "/all/product/cant/{taller}" }, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> allCantThanCero(
             @PathVariable(value = "taller") String taller,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size
-    ) {
+            @RequestParam(defaultValue = "10") int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "id"));
         Page<ProductResponse> result = productService.findAllCantThanCero(taller, pageable);
         return ResponseEntity.ok(result);
@@ -93,15 +92,13 @@ public class ProductController {
             @ApiResponse(responseCode = "409", description = "Product already exists", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
     })
     @PreAuthorize("hasRole('MODERATOR')")
-    @PostMapping(path = {"/save"}, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(path = { "/save" }, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> save(
-            @Valid
-            @RequestParam("name") String name,
+            @Valid @RequestParam("name") String name,
             @RequestParam("price") @Min(0) @Max(Integer.MAX_VALUE) int price,
             @RequestParam("cant") @Min(0) @Max(Integer.MAX_VALUE) int cant,
             @RequestParam("taller") @Size(min = 1, max = 50) String taller,
-            @RequestParam("files") List<MultipartFile> files
-    ) throws Conflict, BadRequest, IOException {
+            @RequestParam("files") List<MultipartFile> files) throws Conflict, BadRequest, IOException {
 
         try {
             ProductCreateRequest request = new ProductCreateRequest();
@@ -128,16 +125,14 @@ public class ProductController {
             @ApiResponse(responseCode = "400", description = "Bad request", content = @Content(schema = @Schema(implementation = ErrorObject.class)))
     })
     @PreAuthorize("hasRole('MODERATOR')")
-    @PutMapping(path = {"/update/{id}"}, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PutMapping(path = { "/update/{id}" }, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> update(
-            @Valid
-            @RequestParam("files") List<MultipartFile> files,
+            @Valid @RequestParam("files") List<MultipartFile> files,
             @RequestParam("name") String name,
             @RequestParam("price") @Min(0) @Max(Integer.MAX_VALUE) int price,
             @RequestParam("cant") @Min(0) @Max(Integer.MAX_VALUE) int cant,
             @RequestParam("taller") @Size(min = 1, max = 50) String taller,
-            @PathVariable(value = "id") Long id
-    ) throws ValueNotFound, BadRequest, IOException {
+            @PathVariable(value = "id") Long id) throws ValueNotFound, BadRequest, IOException {
 
         try {
             ProductCreateRequest request = new ProductCreateRequest();

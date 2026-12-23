@@ -10,8 +10,8 @@ import tallerM2.tallerM2.repository.CustomerRepository;
 import tallerM2.tallerM2.services.ICustomerService;
 import tallerM2.tallerM2.utils.Util;
 
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.util.List;
 import java.util.Optional;
 

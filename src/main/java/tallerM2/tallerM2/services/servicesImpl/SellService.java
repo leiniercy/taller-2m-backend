@@ -15,9 +15,9 @@ import tallerM2.tallerM2.services.ISellService;
 import tallerM2.tallerM2.utils.dto.SellMonthRequest;
 import tallerM2.tallerM2.utils.dto.SellRequest;
 
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
-import javax.persistence.Query;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.*;

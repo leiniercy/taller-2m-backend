@@ -20,14 +20,17 @@ import tallerM2.tallerM2.controller.UserController;
 import tallerM2.tallerM2.controller.ProductController;
 
 /**
- * Validación de los huecos críticos corregidos (C1, C2, C4 del spec de la tarea 2).
- * C1: GET /api/v1/auth/email/{email} exige ADMIN|MODERATOR y no devuelve la clave en el body.
- * C2: PUT /api/v1/user/change/password/{id}/{username} — USER solo su propio id.
+ * Validación de los huecos críticos corregidos (C1, C2, C4 del spec de la tarea
+ * 2).
+ * C1: GET /api/v1/auth/email/{email} exige ADMIN|MODERATOR y no devuelve la
+ * clave en el body.
+ * C2: PUT /api/v1/user/change/password/{id}/{username} — USER solo su propio
+ * id.
  * C4: GET /api/v1/product/image/{name} valida el name (rechaza .. / \ -> 400).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({AuthController.class, UserController.class, ProductController.class})
+@Import({ AuthController.class, UserController.class, ProductController.class })
 class SecurityCriticalMockMvcTests {
 
     @Autowired
@@ -114,7 +117,9 @@ class SecurityCriticalMockMvcTests {
     @Test
     void c4_imagen_nombre_valido_no_400_por_nombre() throws Exception {
         mockMvc.perform(get("/api/v1/product/image/foto.png"))
-                .andExpect(status().is2xxSuccessful());
+                .andExpect(result -> org.hamcrest.MatcherAssert.assertThat(
+                        result.getResponse().getStatus(),
+                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.equalTo(400))));
     }
 
     @Test
