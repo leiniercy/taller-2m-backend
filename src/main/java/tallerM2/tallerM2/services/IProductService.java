@@ -3,33 +3,37 @@ package tallerM2.tallerM2.services;
 import java.io.IOException;
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.multipart.MultipartFile;
+import tallerM2.tallerM2.dto.product.ProductCreateRequest;
+import tallerM2.tallerM2.dto.product.ProductResponse;
+import tallerM2.tallerM2.model.Product;
 import tallerM2.tallerM2.exceptions.custom.BadRequest;
 import tallerM2.tallerM2.exceptions.custom.Conflict;
 import tallerM2.tallerM2.exceptions.custom.ValueNotFound;
-import tallerM2.tallerM2.model.Product;
 
 public interface IProductService {
 
-    public Product findById(Long id) throws ValueNotFound, BadRequest;
+    ProductResponse findById(Long id) throws ValueNotFound, BadRequest;
 
-    public List<Product> findAll(String taller);
+    Page<ProductResponse> findAll(String taller, Pageable pageable);
 
-    public List<Product> findAllAccesorios(String taller);
+    Page<ProductResponse> findAllAccesorios(String taller, Pageable pageable);
 
-    public List<Product> findAllByOrderByIdAsc();
+    List<ProductResponse> findAllByOrderByIdAsc();
 
-    public List<Product> findAllCantThanCero(String taller);
+    Page<ProductResponse> findAllCantThanCero(String taller, Pageable pageable);
 
-    public Product save(List<MultipartFile> files, String name, int price, int cant, String taller) throws Conflict, BadRequest, IOException;
+    ProductResponse save(List<MultipartFile> files, ProductCreateRequest request) throws Conflict, BadRequest, IOException;
 
-    public Product update(List<MultipartFile> files, String name, int price, int cant, String taller, Long id) throws ValueNotFound, BadRequest, IOException, Conflict;
+    ProductResponse update(List<MultipartFile> files, ProductCreateRequest request, Long id) throws ValueNotFound, BadRequest, IOException, Conflict;
 
-    public Product delete(Product p) throws ValueNotFound, BadRequest;
+    ProductResponse delete(Product p) throws ValueNotFound, BadRequest;
 
-    public Product deleteById(Long id) throws ValueNotFound, BadRequest;
+    ProductResponse deleteById(Long id) throws ValueNotFound, BadRequest;
 
-    public List<Product> deleteAll(List<Product> products) throws ValueNotFound, BadRequest;
+    List<ProductResponse> deleteAll(List<ProductResponse> products) throws ValueNotFound, BadRequest;
 
-    public long count(String taller);
+    long count(String taller);
 }

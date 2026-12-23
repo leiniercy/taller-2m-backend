@@ -114,7 +114,7 @@ class SecurityCriticalMockMvcTests {
     @Test
     void c4_imagen_nombre_valido_no_400_por_nombre() throws Exception {
         mockMvc.perform(get("/api/v1/product/image/foto.png"))
-                .andExpect(status().isNotEqualTo(400));
+                .andExpect(status().is2xxSuccessful());
     }
 
     @Test
